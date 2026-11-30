@@ -87,6 +87,14 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
             { Language.Korean, "키 설정" },
             { Language.English, "Key Setting" }
         }},
+        { "msg_키변경대기", new Dictionary<Language, string> {
+            { Language.Korean, "변경할 키를 눌러주세요" },
+            { Language.English, "Press a key to assign" }
+        }},
+        { "msg_키중복", new Dictionary<Language, string> {
+            { Language.Korean, "이미 사용 중인 키입니다" },
+            { Language.English, "This key is already in use" }
+        }},
         { "bt_오디오설정", new Dictionary<Language, string> {
             { Language.Korean, "오디오 설정" },
             { Language.English, "Audio Setting" }

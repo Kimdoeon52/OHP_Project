@@ -53,6 +53,13 @@ public class TestScripts : MonoBehaviour
         }
     }
 
+    // Unity 오브젝트는 ?. 로 null 검사하면 에디터의 '가짜 null'(미할당 필드)을 통과시켜 예외가 난다.
+    // Unity가 재정의한 != null 비교로 검사해야 안전하다.
+    private static string NameOrNone(Object obj)
+    {
+        return obj != null ? obj.name : "없음";
+    }
+
     private void InitializeForFloor(int floor)
     {
         lastFloor = floor;
@@ -63,13 +70,13 @@ public class TestScripts : MonoBehaviour
         {
             activeBossObject = mapping.bossObject;
             activeDialogData = mapping.dialogData;
-            Debug.Log($"<color=cyan>[테스트]</color> {floor}층 매핑 데이터 적용 (보스: {activeBossObject?.name}, 대화: {activeDialogData?.name})");
+            Debug.Log($"<color=cyan>[테스트]</color> {floor}층 매핑 데이터 적용 (보스: {NameOrNone(activeBossObject)}, 대화: {NameOrNone(activeDialogData)})");
         }
         else
         {
             activeBossObject = bossObject;
             activeDialogData = dialogData;
-            Debug.Log($"<color=cyan>[테스트]</color> {floor}층 매핑이 없어 폴백 데이터 사용 (보스: {activeBossObject?.name}, 대화: {activeDialogData?.name})");
+            Debug.Log($"<color=cyan>[테스트]</color> {floor}층 매핑이 없어 폴백 데이터 사용 (보스: {NameOrNone(activeBossObject)}, 대화: {NameOrNone(activeDialogData)})");
         }
 
         // 모든 보스 오브젝트 비활성화 보장

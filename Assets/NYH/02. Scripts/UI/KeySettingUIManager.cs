@@ -56,6 +56,13 @@ namespace PrototypeRT
         [Tooltip("중복 키 안내가 완전히 사라지는 데 걸리는 시간입니다. 너무 짧으면 사용자가 메시지를 못 볼 수 있습니다.")]
         [SerializeField] private float duplicateMessageFadeDuration = 0.5f;
 
+        // LocalizationManager 번역 키. 매니저가 없으면 위 인스펙터 문구(waitingMessage/duplicateMessage)를 그대로 사용합니다.
+        private const string WaitingMessageKey = "msg_키변경대기";
+        private const string DuplicateMessageKey = "msg_키중복";
+
+        private string LocalizedWaitingMessage => LocalizationManager.GetOrDefault(WaitingMessageKey, waitingMessage);
+        private string LocalizedDuplicateMessage => LocalizationManager.GetOrDefault(DuplicateMessageKey, duplicateMessage);
+
         private static readonly KeyCode[] AllKeyCodes = (KeyCode[])Enum.GetValues(typeof(KeyCode));
 
         private BindingRow _pendingRow;
@@ -79,13 +86,24 @@ namespace PrototypeRT
         {
             KeyBindingManager.OnBindingChanged += OnBindingChanged;
             KeyBindingManager.OnAutoPickupChanged += OnAutoPickupChanged;
+            if (LocalizationManager.Instance != null)
+                LocalizationManager.Instance.OnLanguageChanged += OnLanguageChanged;
             RefreshAll();
+        }
+
+        // 키 변경 대기 중에 언어가 바뀌면 열려 있는 안내 문구도 즉시 갱신합니다.
+        private void OnLanguageChanged()
+        {
+            if (IsRebinding)
+                SetPrompt(LocalizedWaitingMessage);
         }
 
         private void OnDisable()
         {
             KeyBindingManager.OnBindingChanged -= OnBindingChanged;
             KeyBindingManager.OnAutoPickupChanged -= OnAutoPickupChanged;
+            if (LocalizationManager.Instance != null)
+                LocalizationManager.Instance.OnLanguageChanged -= OnLanguageChanged;
 
             // 패널이 꺼지는 순간 코루틴이 중단되면 TMP 색상의 알파가 0 근처에 남을 수 있습니다.
             // 다음에 패널을 다시 열었을 때 메시지가 투명하게 보이지 않는 문제를 막기 위해 알파를 원복합니다.
@@ -119,7 +137,7 @@ namespace PrototypeRT
             {
                 // 중복 키는 치명적인 오류가 아니라 짧은 안내만 필요한 상황입니다.
                 // 대기 상태는 유지하되, 안내 문구는 잠깐 보여준 뒤 자동으로 사라지게 처리합니다.
-                SetStatusWithFade(duplicateMessage, duplicateMessageFadeDuration);
+                SetStatusWithFade(LocalizedDuplicateMessage, duplicateMessageFadeDuration);
                 KeyBindingManager.EndInputCapture();
                 KeyBindingManager.BeginInputCapture();
                 return;
@@ -164,7 +182,7 @@ namespace PrototypeRT
             _pendingRow = row;
             KeyBindingManager.BeginInputCapture();
             SetPromptVisible(true);
-            SetPrompt(waitingMessage);
+            SetPrompt(LocalizedWaitingMessage);
             SetStatus(string.Empty);
         }
 

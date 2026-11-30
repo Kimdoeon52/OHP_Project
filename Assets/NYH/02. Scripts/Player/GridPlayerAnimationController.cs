@@ -75,14 +75,26 @@ public class GridPlayerAnimationController : MonoBehaviour
     [SerializeField, Min(0f)] private float minMoveAnimationVisibleTime = 0.12f;
 
     [Header("Jump Move (NewPlayer_Move: 0 준비 / 1 체공 / 2 착지 / 3 회복)")]
-    [Tooltip("이동 클립 프레임 수. 프레임 i는 정규화 시간 (i+0.5)/프레임수 지점을 표시합니다.")]
-    [SerializeField, Min(1)] private int moveClipFrameCount = 4;
+    // 이동 클립에서 각 자세가 보이는 위치(정규화 시간 0~1). 클립 키프레임 구성이 바뀌면 여기만 맞추면 된다.
+    // 현재 New_Player_move: 0~1초 체공(Move_1), 1~1.083초 착지(Move_2), 전체 1.083초.
+    // ※ 클립 길이는 화면에 보이는 시간과 무관하다. 자세는 이동 진행도로 고르므로 보이는 시간 = 한 칸 이동 시간(baseMoveDuration).
+    [Tooltip("준비 자세를 표시할 클립 위치(정규화). 준비 프레임이 없으면 체공과 같은 값.")]
+    [SerializeField, Range(0f, 1f)] private float moveTakeoffPoseNormalized = 0.43f;
 
-    [Tooltip("이동 진행도가 이 값 전까지는 0프레임(준비 자세).")]
-    [SerializeField, Range(0f, 1f)] private float moveTakeoffEndProgress = 0.15f;
+    [Tooltip("체공 자세를 표시할 클립 위치(정규화).")]
+    [SerializeField, Range(0f, 1f)] private float moveAirPoseNormalized = 0.43f;
 
-    [Tooltip("이동 진행도가 이 값 전까지는 1프레임(체공). 이후 착지까지 2프레임. 체공을 길게 보이려면 이 값을 키우세요.")]
-    [SerializeField, Range(0f, 1f)] private float moveAirEndProgress = 0.8f;
+    [Tooltip("착지 자세를 표시할 클립 위치(정규화).")]
+    [SerializeField, Range(0f, 1f)] private float moveLandPoseNormalized = 0.96f;
+
+    [Tooltip("멈출 때 Idle 전에 보여 줄 회복 자세 위치(정규화). 회복 프레임이 없으면 착지와 같은 값.")]
+    [SerializeField, Range(0f, 1f)] private float moveRecoveryPoseNormalized = 0.96f;
+
+    [Tooltip("이동 진행도가 이 값 전까지는 준비 자세. 0이면 바로 체공.")]
+    [SerializeField, Range(0f, 1f)] private float moveTakeoffEndProgress = 0f;
+
+    [Tooltip("이동 진행도가 이 값 전까지는 체공 자세, 이후 착지 자세. 체공을 길게 보이려면 키우세요.")]
+    [SerializeField, Range(0f, 1f)] private float moveAirEndProgress = 0.85f;
 
     [Tooltip("회복 프레임을 보여 줄 시간(초). 0이면 바로 Idle.")]
     [SerializeField, Min(0f)] private float moveRecoveryDuration = 0.08f;
@@ -246,10 +258,16 @@ public class GridPlayerAnimationController : MonoBehaviour
             _animator.speed = 0f;
     }
 
-    private float GetMoveFrameNormalized(int frame)
+    // 0 준비 / 1 체공 / 2 착지 / 3 회복
+    private float GetMoveFrameNormalized(int pose)
     {
-        int count = Mathf.Max(1, moveClipFrameCount);
-        return (Mathf.Clamp(frame, 0, count - 1) + 0.5f) / count;
+        switch (pose)
+        {
+            case 0: return moveTakeoffPoseNormalized;
+            case 1: return moveAirPoseNormalized;
+            case 2: return moveLandPoseNormalized;
+            default: return moveRecoveryPoseNormalized;
+        }
     }
 
     // 연속 이동 중 한 칸 착지 — 다음 점프 전까지 착지 자세(2프레임)로 멈춰 둔다.

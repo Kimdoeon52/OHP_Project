@@ -342,13 +342,16 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
             Vector2Int playerCell = player.GridPosition;
             Vector2Int landingGridPos = FindValidFootprintNear(playerCell);
 
-            // 1) 3x3 범위 공격 경고 표시 (플레이어 중심)
+            // 1) 4x4 범위 공격 경고 표시 (착지할 보스 2x2 + 둘레 1칸)
+            //    2x2 보스는 3x3(홀수) 범위의 정중앙에 설 수 없어 반 칸 어긋나 보였다.
+            //    범위를 보스 발판 기준 짝수 크기로 잡아 경고 범위 중심 = 착지한 보스 중심이 되게 한다.
+            //    착지 발판이 플레이어 칸을 포함하므로 플레이어는 항상 이 범위 안에 있다.
             var attackCells = new List<Vector2Int>();
-            for (int x = -1; x <= 1; x++)
+            for (int x = -1; x <= bossSize.x; x++)
             {
-                for (int y = -1; y <= 1; y++)
+                for (int y = -1; y <= bossSize.y; y++)
                 {
-                    Vector2Int c = playerCell + new Vector2Int(x, y);
+                    Vector2Int c = landingGridPos + new Vector2Int(x, y);
                     if (GridSystem.Instance.IsInBounds(c))
                         attackCells.Add(c);
                 }
@@ -415,7 +418,7 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
                 if (playerHit)
                 {
                     TryDamagePlayer(20);
-                    Vector2Int? knockbackTarget = FindKnockbackTarget(player.GridPosition, playerCell, landingGridPos);
+                    Vector2Int? knockbackTarget = FindKnockbackTarget(player.GridPosition, attackCells, landingGridPos);
                     if (knockbackTarget.HasValue)
                     {
                         player.Movement.Knockback(knockbackTarget.Value);
@@ -547,8 +550,10 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
         return cells;
     }
 
-    private Vector2Int? FindKnockbackTarget(Vector2Int playerPos, Vector2Int attackCenter, Vector2Int bossPos)
+    // 공격 범위(attackCells) 밖의 빈 칸 중, 보스 중심에서 멀어지는 방향으로 가장 가까운 칸을 고른다.
+    private Vector2Int? FindKnockbackTarget(Vector2Int playerPos, List<Vector2Int> attackCells, Vector2Int bossPos)
     {
+        var attackArea = new HashSet<Vector2Int>(attackCells);
         List<Vector2Int> candidates = new List<Vector2Int>();
         int searchRadius = 4;
         for (int x = -searchRadius; x <= searchRadius; x++)
@@ -561,7 +566,7 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
                 if (!GridSystem.Instance.IsInBounds(candidate)) continue;
                 if (!GridSystem.Instance.IsWalkable(candidate)) continue;
                 if (GridSystem.Instance.IsCellOccupied(candidate)) continue;
-                if (Mathf.Abs(candidate.x - attackCenter.x) <= 1 && Mathf.Abs(candidate.y - attackCenter.y) <= 1) continue;
+                if (attackArea.Contains(candidate)) continue;
                 if (IsBossOccupying(candidate, bossPos)) continue;
 
                 candidates.Add(candidate);
@@ -570,16 +575,11 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
 
         if (candidates.Count == 0) return null;
 
-        Vector2 pushDir = (Vector2)(playerPos - attackCenter);
+        // 공격 범위 중심 = 착지한 보스 중심. 보스에서 바깥쪽으로 밀어낸다.
+        Vector2 bossCenter = (Vector2)bossPos + new Vector2((bossSize.x - 1) * 0.5f, (bossSize.y - 1) * 0.5f);
+        Vector2 pushDir = (Vector2)playerPos - bossCenter;
         if (pushDir.sqrMagnitude < 0.01f)
-        {
-            Vector2 bossCenter = (Vector2)bossPos + new Vector2(0.5f, 0.5f);
-            pushDir = (Vector2)playerPos - bossCenter;
-            if (pushDir.sqrMagnitude < 0.01f)
-            {
-                pushDir = Vector2.down;
-            }
-        }
+            pushDir = Vector2.down;
         pushDir.Normalize();
 
         candidates.Sort((a, b) =>

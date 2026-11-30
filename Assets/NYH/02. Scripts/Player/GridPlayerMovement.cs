@@ -54,7 +54,7 @@ public class GridPlayerMovement : MonoBehaviour
 
     [Header("Jump Move Visual")]
     [Tooltip("한 칸 점프 이동 시 화면상 최고 높이(월드 단위, 1 = 한 칸). 0이면 기존처럼 바닥을 따라 미끄러집니다.")]
-    [SerializeField, Min(0f)] private float jumpHopHeight = 0.2f;
+    [SerializeField, Min(0f)] private float jumpHopHeight = 0.35f;
 
     [Tooltip("켜면 이동 초반에 살짝 머물렀다가 튀어나가고 착지 직전에 감속합니다(SmoothStep). 끄면 등속 이동.")]
     [SerializeField] private bool easeJumpMove = true;
