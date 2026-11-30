@@ -6,8 +6,9 @@ using UnityEngine;
 /// 이동/공격/체력 로직이 Animator를 직접 알지 않도록 이벤트만 구독합니다.
 /// 사용법:
 /// 1. Player 오브젝트에 Animator와 이 컴포넌트를 붙인다.
-/// 2. Animator Controller에 Attack, Die, Move Trigger와 IsMoving, IsDead Bool을 만든다.
+/// 2. Animator Controller에 Attack, Move Trigger와 IsMoving Bool을 만든다.
 /// 3. idleStateName/runStateName을 Animator의 실제 상태 이름과 맞춘다.
+/// 피격/사망 전용 애니메이션은 없다. 피격은 PlayerDamageFeedback(깜빡임), 사망은 회색으로 멈춘 자세로 표현한다.
 /// </summary>
 [RequireComponent(typeof(Animator))]
 [RequireComponent(typeof(SpriteRenderer))]
@@ -17,10 +18,6 @@ public class GridPlayerAnimationController : MonoBehaviour
     [Header("Animator Parameters")]
     [Tooltip("공격 성공 시 사용하는 Trigger 이름.")]
     [SerializeField] private string attackTriggerName = "Attack";
-    [SerializeField] private string hurtTriggerName = "Hurt";
-
-    [Tooltip("사망 시 사용하는 Trigger 이름.")]
-    [SerializeField] private string dieTriggerName = "Die";
 
     [Tooltip("이전 Move Trigger가 남아 있으면 겹쳐서 애니메이션이 꼬일 수 있어 이동 시작/종료 시 Reset만 한다.")]
     [SerializeField] private string moveTriggerName = "Move";
@@ -28,8 +25,9 @@ public class GridPlayerAnimationController : MonoBehaviour
     [Tooltip("이동 중 true, 이동 종료 시 false가 되는 Bool 이름.")]
     [SerializeField] private string isMovingBoolName = "IsMoving";
 
-    [Tooltip("사망 시 true로 고정하는 Bool 이름.")]
-    [SerializeField] private string isDeadBoolName = "IsDead";
+    [Header("사망 표현")]
+    [Tooltip("사망 시 플레이어 스프라이트에 적용할 색. 사망 애니메이션 대신 이 색으로 멈춘 자세를 보여준다.")]
+    [SerializeField] private Color deathColor = new Color(0.45f, 0.45f, 0.45f, 1f);
 
     [Header("Animator States")]
     [Tooltip("기본 Base Layer는 0. 다른 레이어에서 애니메이션이 재생될 때만 바꾼다.")]
@@ -189,7 +187,6 @@ public class GridPlayerAnimationController : MonoBehaviour
         _player.Movement.OnMoveSpeedChanged += OnMoveSpeedChanged;
         _player.Movement.OnMoveStepLanded += OnMoveStepLanded;
         _player.Combat.OnAttackPerformed += OnAttackPerformed;
-        _player.Health.OnDamaged += OnDamaged;
         _player.Health.OnDied += OnDied;
         _isSubscribed = true;
     }
@@ -203,7 +200,6 @@ public class GridPlayerAnimationController : MonoBehaviour
         _player.Movement.OnMoveSpeedChanged -= OnMoveSpeedChanged;
         _player.Movement.OnMoveStepLanded -= OnMoveStepLanded;
         _player.Combat.OnAttackPerformed -= OnAttackPerformed;
-        _player.Health.OnDamaged -= OnDamaged;
         _player.Health.OnDied -= OnDied;
         _isSubscribed = false;
     }
@@ -281,6 +277,11 @@ public class GridPlayerAnimationController : MonoBehaviour
 
     private void OnMoveFinished()
     {
+        // 벽/적 방향 입력처럼 실제 이동 없이 FinishMoveVisual만 호출된 경우는 무시한다.
+        // (이걸 처리하면 회복/착지 프레임이 잠깐 재생돼 제자리에서 점프 모션이 깜빡였다.)
+        if (!_isMoveVisualActive)
+            return;
+
         if (_moveFinishCoroutine != null)
             return;
 
@@ -355,7 +356,6 @@ public class GridPlayerAnimationController : MonoBehaviour
 
         GameEvents.OnAudioEventRequested?.Invoke(AudioEventId.PlayerAttack);
         UpdateHorizontalFacing(direction);
-        ResetTriggerIfConfigured(hurtTriggerName);
         _currentJumpFrame = -1;
         ApplyAttackAnimationSpeed();
 
@@ -372,14 +372,6 @@ public class GridPlayerAnimationController : MonoBehaviour
             _attackSpeedCoroutine = null;
         }
         _isAttackVisualActive = false;
-    }
-
-    private void OnDamaged(int damage)
-    {
-        if (_isDead || _player.Health.IsDead) return;
-        if (_isAttackVisualActive) return;
-
-        SetTriggerIfConfigured(hurtTriggerName);
     }
 
     private void OnDied()
@@ -401,15 +393,29 @@ public class GridPlayerAnimationController : MonoBehaviour
             _moveFinishCoroutine = null;
         }
 
-        if (_animator != null)
-            _animator.speed = 1f;
-
         ResetTriggerIfConfigured(attackTriggerName);
-        ResetTriggerIfConfigured(hurtTriggerName);
         ResetTriggerIfConfigured(moveTriggerName);
         SetBoolIfConfigured(isMovingBoolName, false);
-        SetBoolIfConfigured(isDeadBoolName, true);
-        SetTriggerIfConfigured(dieTriggerName);
+
+        // 사망 애니메이션 대신 Idle 첫 프레임에서 멈추고 회색으로 칠한다.
+        PlayStateAt(idleStateName, 0f);
+        if (_animator != null)
+            _animator.speed = 0f;
+
+        ApplyDeathColor();
+    }
+
+    // 상태이상 색 갱신(PlayerStatusVisual.Refresh) 등이 사망 후에 색을 덮어쓸 수 있어 매 프레임 회색을 유지한다.
+    private void LateUpdate()
+    {
+        if (_isDead)
+            ApplyDeathColor();
+    }
+
+    private void ApplyDeathColor()
+    {
+        if (_spriteRenderer != null && _spriteRenderer.color != deathColor)
+            _spriteRenderer.color = deathColor;
     }
 
     private void UpdateHorizontalFacing(Vector2Int direction)
