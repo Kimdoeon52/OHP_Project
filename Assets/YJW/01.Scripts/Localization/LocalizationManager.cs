@@ -1093,7 +1093,7 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
         }},
         { "profile.name_hint", new Dictionary<Language, string> {
             { Language.Korean, "한글·영문·숫자 8자까지" },
-            { Language.English, "Up to 8 letters, digits or Hangul" }
+            { Language.English, "Up to 8 letters, digits or Korean" }
         }},
         { "result.title", new Dictionary<Language, string> {
             { Language.Korean, "결산" },

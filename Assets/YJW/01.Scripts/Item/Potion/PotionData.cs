@@ -80,10 +80,9 @@ public class PotionData : ItemBase
         string effect = string.Format(template, value);
 
         return $"[{LocalizedName}]\n" +
-               $"─────────────\n" +
+               $"--------------------\n" +
                $"{LocalizedDescription}\n" +
-               $"\n" +
-               $"{LocalizationManager.GetOrDefault("msg_효과", "Effect")}   {effect}";
+               $"{LocalizationManager.GetOrDefault("msg_효과", "Effect")}: {effect}";
     }
 
     private void AddNYHStat(NYHStatType type)

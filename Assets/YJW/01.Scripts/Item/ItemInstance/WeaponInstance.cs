@@ -22,7 +22,7 @@ public class WeaponInstance : EquipmentInstance
                $"--------------------\n" +
                $"{Weapon.LocalizedDescription}\n" +
                $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}: {GetRequiredStrength()}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}: {GetMinDamage()}~{GetMaxDamage()}" +
+               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}: {GetMinDamage()}~{GetMaxDamage()}\n" +
                $"{LocalizationManager.GetOrDefault("msg_T공격속도", "Attack Speed")}: {Weapon.AttackSpeed}" +
                (curse != null ? $"\n<color=orange>{curse.LocalizedName}: {curse.LocalizedDescription}</color>" : "") +
                (magic != null ? $"\n<color=#00ffff>{magic.LocalizedName}: {magic.LocalizedDescription}</color>" : "");

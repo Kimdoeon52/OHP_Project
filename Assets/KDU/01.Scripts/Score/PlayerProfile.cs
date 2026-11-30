@@ -74,6 +74,12 @@ public static class PlayerProfile
         if (string.IsNullOrEmpty(clean))
             return false;
 
+        if (clean == Name)
+            return true;
+
+        // 바꾸기 전에 이름 없는 옛 기록을 기존 이름으로 고정
+        Scoreboard.Load();
+
         PlayerPrefs.SetString(PrefsKey, clean);
         PlayerPrefs.Save();
         return true;
@@ -100,7 +106,7 @@ public static class PlayerProfile
     }
 
     // 한글 완성형·자모, 영문, 숫자만 허용 (공백·기호 제외)
-    private static bool IsAllowed(char c)
+    public static bool IsAllowed(char c)
     {
         if (c >= '0' && c <= '9')
             return true;

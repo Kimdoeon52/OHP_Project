@@ -27,13 +27,12 @@ public class ThrowableWeaponInstance : EquipmentInstance, IThrowable
         string countStr = count > 0 ? $" ×{count}" : "";
         string duraStr = count > 0 ? string.Join(" / ", currentDurabilities) : "-";
 
-        return $"{weapon.LocalizedName}{enhanceStr}{countStr}\n" +
-               $"─────────────\n" +
+        return $"[{weapon.LocalizedName}]{enhanceStr}{countStr}\n" +
+               $"--------------------\n" +
                $"{weapon.LocalizedDescription}\n" +
-               $"\n" +
-               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}   {GetMinDamage()}~{GetMaxDamage()}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}   {GetRequiredStrength()}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_내구도", "Durability")}   {duraStr}";
+               $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}: {GetRequiredStrength()}\n" +
+               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}: {GetMinDamage()}~{GetMaxDamage()}\n" +
+               $"{LocalizationManager.GetOrDefault("msg_내구도", "Durability")}: {duraStr}";
     }
 
     public bool Throw(Vector2Int targetCell)

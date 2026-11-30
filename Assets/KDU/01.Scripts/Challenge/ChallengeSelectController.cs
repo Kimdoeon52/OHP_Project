@@ -32,6 +32,9 @@ public class ChallengeSelectController : MonoBehaviour
     [Tooltip("설정 창 루트 — 열기/닫기 토글")]
     [SerializeField] private GameObject panel;
 
+    // 시드 최대 자릿수 — int 범위 안
+    private const int SeedMaxDigits = 9;
+
     // 현재 켜진 챌린지.
     private readonly HashSet<ChallengeType> active = new HashSet<ChallengeType>();
 
@@ -48,7 +51,12 @@ public class ChallengeSelectController : MonoBehaviour
 
         // 시드 입력도 즉시 반영 — 토글 없이 시드만 쳐도 전달자에 기록되게.
         if (seedInput != null)
+        {
+            seedInput.characterLimit = SeedMaxDigits;
+            seedInput.lineType = TMP_InputField.LineType.SingleLine;
+            seedInput.onValidateInput = ValidateSeedChar;
             seedInput.onValueChanged.AddListener(_ => Apply());
+        }
     }
 
     // 버튼 클릭 — 해당 챌린지 On/Off 뒤집고 라벨 갱신 후 즉시 전달자에 반영.
@@ -102,7 +110,10 @@ public class ChallengeSelectController : MonoBehaviour
         RefreshLabels();
 
         if (seedInput != null)
-            seedInput.text = ChallengeSelection.HasSeed ? ChallengeSelection.Seed.ToString() : "";
+        {
+            bool show = ChallengeSelection.HasSeed && !ChallengeSelection.IsDaily && ChallengeSelection.Seed >= 0;
+            seedInput.text = show ? ChallengeSelection.Seed.ToString() : "";
+        }
     }
 
     // 각 버튼 라벨을 On/Off로 갱신.
@@ -117,15 +128,19 @@ public class ChallengeSelectController : MonoBehaviour
         }
     }
 
-    // 시드 입력 파싱 — 숫자면 그대로, 문자열이면 해시. 비면 시드 없음.
+    // 시드 입력은 숫자만 허용
+    private char ValidateSeedChar(string text, int charIndex, char addedChar)
+    {
+        return addedChar >= '0' && addedChar <= '9' ? addedChar : '\0';
+    }
+
+    // 시드 입력 파싱 — 숫자가 아니거나 비면 시드 없음.
     private bool TryGetSeed(out int seed)
     {
         seed = 0;
         if (seedInput == null || string.IsNullOrWhiteSpace(seedInput.text))
             return false;
 
-        string text = seedInput.text.Trim();
-        seed = int.TryParse(text, out int n) ? n : text.GetHashCode();
-        return true;
+        return int.TryParse(seedInput.text.Trim(), out seed);
     }
 }

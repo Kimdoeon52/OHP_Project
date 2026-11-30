@@ -27,6 +27,7 @@ public class NameInputPanel : MonoBehaviour
         {
             nameField.characterLimit = PlayerProfile.MaxLength;
             nameField.lineType = TMP_InputField.LineType.SingleLine;
+            nameField.onValidateInput = ValidateChar;
             nameField.onValueChanged.AddListener(OnValueChanged);
         }
 
@@ -89,6 +90,12 @@ public class NameInputPanel : MonoBehaviour
             nameField.SetTextWithoutNotify(PlayerProfile.EnsureName());
 
         RefreshConfirm();
+    }
+
+    // 입력 단계에서 한글·영문·숫자 외 문자 차단
+    private char ValidateChar(string text, int charIndex, char addedChar)
+    {
+        return PlayerProfile.IsAllowed(addedChar) ? addedChar : '\0';
     }
 
     // 허용 밖 문자는 즉시 제거

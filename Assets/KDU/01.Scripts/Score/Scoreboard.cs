@@ -20,13 +20,35 @@ public static class Scoreboard
         {
             string json = File.ReadAllText(Path);
             var data = JsonUtility.FromJson<ScoreboardData>(json);
-            return data ?? new ScoreboardData();
+            if (data == null)
+                return new ScoreboardData();
+
+            if (FillMissingNames(data))
+                Save(data);
+
+            return data;
         }
         catch (Exception ex)
         {
             Debug.LogError($"[Scoreboard] 로드 실패: {ex.Message}");
             return new ScoreboardData();
         }
+    }
+
+    // 이름 없는 옛 기록에 현재 이름 고정 — 이후 이름을 바꿔도 유지
+    private static bool FillMissingNames(ScoreboardData data)
+    {
+        bool changed = false;
+        foreach (ScoreEntry entry in data.entries)
+        {
+            if (!string.IsNullOrEmpty(entry.playerName))
+                continue;
+
+            entry.playerName = PlayerProfile.DisplayName;
+            changed = true;
+        }
+
+        return changed;
     }
 
     // 결과 등록 → 정렬 → 톱30 유지 → 저장. 톱30 진입 순위(0-based) 반환, 미진입이면 -1.

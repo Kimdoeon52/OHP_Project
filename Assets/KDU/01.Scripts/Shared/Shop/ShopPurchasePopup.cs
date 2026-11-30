@@ -25,6 +25,22 @@ public class ShopPurchasePopup : MonoBehaviour
     private InventoryController _inventory;
     private GridPlayer _player;
 
+    // 현재 표시 중인 안내 메시지 (언어 변경 시 다시 번역)
+    private string _messageKey;
+    private string _messageFallback;
+
+    private void OnEnable()
+    {
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged += Refresh;
+    }
+
+    private void OnDisable()
+    {
+        if (LocalizationManager.Instance != null)
+            LocalizationManager.Instance.OnLanguageChanged -= Refresh;
+    }
+
     private void Awake()
     {
         if (buyButton != null)
@@ -49,13 +65,32 @@ public class ShopPurchasePopup : MonoBehaviour
             iconImage.sprite = so.Icon;
             iconImage.enabled = so.Icon != null;
         }
-        // SO 대신 감정완료 인스턴스 툴팁 사용 (미감정 표시 방지, 이름은 툴팁에 포함)
-        SetText(infoText, stall.BuildInstance().GetToolTipStats());
-        SetText(priceText, $"{stall.Price} {LocalizationManager.GetOrDefault("msg_골드", "Gold")}");
-        SetText(messageText, "");
+
+        ShowMessage(null, null);
+        Refresh();
 
         if (panel != null)
             panel.SetActive(true);
+    }
+
+    // 상품 정보·가격·메시지를 현재 언어로 다시 표시
+    private void Refresh()
+    {
+        if (_stall == null || _stall.ItemSO == null)
+            return;
+
+        // SO 대신 감정완료 인스턴스 툴팁 사용 (미감정 표시 방지, 이름은 툴팁에 포함)
+        SetText(infoText, _stall.BuildInstance().GetToolTipStats());
+        SetText(priceText, $"{_stall.Price} {LocalizationManager.GetOrDefault("msg_골드", "Gold")}");
+        SetText(messageText, string.IsNullOrEmpty(_messageKey) ? "" : LocalizationManager.GetOrDefault(_messageKey, _messageFallback));
+    }
+
+    // 안내 메시지 표시 (key 없으면 비움)
+    private void ShowMessage(string key, string fallback)
+    {
+        _messageKey = key;
+        _messageFallback = fallback;
+        SetText(messageText, string.IsNullOrEmpty(key) ? "" : LocalizationManager.GetOrDefault(key, fallback));
     }
 
     // 진열대 칸을 벗어나면 팝업 자동 닫기 — 세이프룸 이탈 후 잔존 방지.
@@ -89,13 +124,13 @@ public class ShopPurchasePopup : MonoBehaviour
         Wallet wallet = Wallet.Instance;
         if (wallet == null)
         {
-            SetText(messageText, LocalizationManager.GetOrDefault("msg_지갑없음", "No Wallet"));
+            ShowMessage("msg_지갑없음", "No Wallet");
             return;
         }
 
         if (wallet.Balance < _stall.Price)
         {
-            SetText(messageText, LocalizationManager.GetOrDefault("msg_골드부족", "Not Enough Gold"));
+            ShowMessage("msg_골드부족", "Not Enough Gold");
             return;
         }
 
@@ -103,14 +138,14 @@ public class ShopPurchasePopup : MonoBehaviour
             _inventory = FindFirstObjectByType<InventoryController>();
         if (_inventory == null)
         {
-            SetText(messageText, LocalizationManager.GetOrDefault("msg_인벤토리없음", "No Inventory"));
+            ShowMessage("msg_인벤토리없음", "No Inventory");
             return;
         }
 
         ItemInstance inst = _stall.BuildInstance();
         if (inst == null || !_inventory.TryAddItem(inst))
         {
-            SetText(messageText, LocalizationManager.GetOrDefault("msg_인벤토리가득", "Inventory Full"));
+            ShowMessage("msg_인벤토리가득", "Inventory Full");
             return;
         }
 

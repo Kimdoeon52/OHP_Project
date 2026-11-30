@@ -28,7 +28,7 @@ public class CloseWeapon : ItemBase
                $"--------------------\n" +
                $"{LocalizedDescription}\n" +
                $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}: {CanUseStrength}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}: {MinDamage}~{MaxDamage}" +
+               $"{LocalizationManager.GetOrDefault("msg_T공격력", "Damage")}: {MinDamage}~{MaxDamage}\n" +
                $"{LocalizationManager.GetOrDefault("msg_T공격속도", "Attack Speed")}: {AttackSpeed}";
     }
 }
