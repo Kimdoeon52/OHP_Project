@@ -53,7 +53,8 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
     #region 플레이어 이동공격 대상 등록 프록시
     public override Vector2Int BossSize => bossSize;
     public override Vector2Int GridPosition => gridPos;
-    private Vector3 BossPivotOffset => new Vector3((bossSize.x - 1) * 0.5f + 0.5f, (bossSize.y - 1) * 0.5f + 0.5f, 0f);
+    // GridToWorld가 이미 셀 중앙(+0.5)을 반환하므로, 2x2 중심까지는 (size-1)*0.5만 더한다. (BossB와 동일)
+    private Vector3 BossPivotOffset => new Vector3((bossSize.x - 1) * 0.5f, (bossSize.y - 1) * 0.5f, 0f);
     public int CurrentHp => currentHp;
     public int MaxHp => maxHp;
     public bool IsDead => currentHp <= 0;
@@ -127,7 +128,10 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
         CacheMapBounds();
 
         if (GridSystem.Instance != null)
+        {
             gridPos = GridSystem.Instance.WorldToGrid(transform.position - BossPivotOffset);
+            transform.position = GridSystem.Instance.GridToWorld(gridPos) + BossPivotOffset; // 격자 중앙으로 스냅
+        }
 
         RegisterBossGridTarget();
         RegisterBossGridTargetNextFrameAsync().Forget();
@@ -255,13 +259,15 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
             foreach (var d in dirs)
             {
                 var next = gridPos + d;
-                if (IsAreaInAttackFloor(next, bossSize))
+                // 플레이어가 서 있는 칸으로는 걸어 들어가지 않는다 (보스 판정 안에 플레이어가 갇히는 문제 방지)
+                if (IsAreaInAttackFloor(next, bossSize) && !FootprintContainsPlayer(next))
                 {
+                    // 판정 좌표를 먼저 목적지로 옮긴 뒤 이동 연출 — 트윈 도중 그림/판정이 어긋나지 않게
+                    gridPos = next;
                     var targetWorld = GridSystem.Instance.GridToWorld(next) + BossPivotOffset;
                     await transform.DOMove(targetWorld, wanderMoveDuration)
                         .SetEase(Ease.InOutSine)
                         .AsyncWaitForCompletion();
-                    gridPos = next;
                     moved = true;
                     break;
                 }
@@ -270,6 +276,12 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
 
             await UniTask.Delay(wanderStepIntervalMs, cancellationToken: cancelToken.Token);
         }
+    }
+
+    private bool FootprintContainsPlayer(Vector2Int bottomLeft)
+    {
+        if (player == null || player.IsDead) return false;
+        return IsBossOccupying(player.GridPosition, bottomLeft);
     }
 
     private static void ShuffleDirs(Vector2Int[] arr)
@@ -356,10 +368,22 @@ public class BossA : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
                 // 2) 점프 이동
                 var targetWorld = GridSystem.Instance.GridToWorld(landingGridPos) + BossPivotOffset;
                 
-                await transform.DOJump(targetWorld, jumpPower: 2f, numJumps: 1, duration: 0.6f)
-                    .SetEase(Ease.OutQuad)
-                    .AsyncWaitForCompletion();
-                gridPos = landingGridPos;
+                // 공중에 있는 동안은 판정 없음 (출발 칸에 남은 판정에 막히거나 맞는 문제 방지).
+                // 착지 지점은 플레이어 칸을 포함할 수 있으므로 미리 점유하지 않고, 착지 순간 gridPos를 확정한다.
+                UnregisterBossGridTarget();
+                try
+                {
+                    await transform.DOJump(targetWorld, jumpPower: 2f, numJumps: 1, duration: 0.6f)
+                        .SetEase(Ease.OutQuad)
+                        .AsyncWaitForCompletion();
+                }
+                finally
+                {
+                    gridPos = landingGridPos;
+                    // 체공 중 비활성화/사망했으면 재등록하지 않는다 (OnDisable이 이미 해제함)
+                    if (isActiveAndEnabled && !IsDead)
+                        RegisterBossGridTarget();
+                }
                 GameEvents.OnAudioEventRequested?.Invoke(AudioEventId.BossA_LandImpact);
 
                 // 카메라 흔들림 트리거

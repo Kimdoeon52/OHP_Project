@@ -33,6 +33,12 @@ public class GridPlayerMovement : MonoBehaviour
     /// </summary>
     public event Action<float> OnMoveSpeedChanged;
 
+    /// <summary>
+    /// 한 칸 이동(점프)이 착지했고, 키를 계속 누르고 있어 바로 다음 칸으로 이어질 때 호출됩니다.
+    /// 사용 예: 애니메이션 컨트롤러가 착지 프레임에서 멈춰 다음 점프를 기다립니다.
+    /// </summary>
+    public event Action OnMoveStepLanded;
+
     [Header("Grid Move Duration")]
     [Tooltip("MoveSpeed가 0일 때 한 칸 이동에 걸리는 기본 시간(초).")]
     [SerializeField, Min(0.01f)] private float baseMoveDuration = 0.18f;
@@ -45,6 +51,13 @@ public class GridPlayerMovement : MonoBehaviour
 
     [Tooltip("기존 씬에 남아 있는 높은 minMoveDuration 값보다 아래까지 속도 보너스가 체감되도록 허용할 최소 이동 시간입니다.")]
     [SerializeField, Min(0.0001f)] private float speedBonusMinMoveDuration = 0.02f;
+
+    [Header("Jump Move Visual")]
+    [Tooltip("한 칸 점프 이동 시 화면상 최고 높이(월드 단위, 1 = 한 칸). 0이면 기존처럼 바닥을 따라 미끄러집니다.")]
+    [SerializeField, Min(0f)] private float jumpHopHeight = 0.2f;
+
+    [Tooltip("켜면 이동 초반에 살짝 머물렀다가 튀어나가고 착지 직전에 감속합니다(SmoothStep). 끄면 등속 이동.")]
+    [SerializeField] private bool easeJumpMove = true;
 
     [Header("Move Mode")]
     [SerializeField] private PlayerGridMoveMode moveMode = PlayerGridMoveMode.ContinuousGridMove;
@@ -96,6 +109,17 @@ public class GridPlayerMovement : MonoBehaviour
     /// 디버그 UI 등에서 이동값 변화를 확인할 때 읽을 수 있습니다.
     /// </summary>
     public float CurrentMoveDuration { get; private set; }
+
+    /// <summary>
+    /// 점프 이동 중 Transform에 더해진 화면용 높이 오프셋.
+    /// 카메라처럼 플레이어를 따라가는 쪽은 이 값을 빼서 점프에 같이 출렁이지 않게 합니다.
+    /// </summary>
+    public Vector3 VisualHopOffset { get; private set; }
+
+    /// <summary>
+    /// 현재 한 칸 이동의 진행도(0~1). 애니메이션이 점프 프레임(준비/체공/착지)을 고르는 기준입니다.
+    /// </summary>
+    public float CurrentMoveProgress { get; private set; }
 
     private GridPlayer _player;
     private NYHPlayerStats _stats;
@@ -216,6 +240,7 @@ public class GridPlayerMovement : MonoBehaviour
     {
         IsMoving = true;
         CurrentMoveDuration = GetMoveDuration();
+        CurrentMoveProgress = 0f;
 
         OnMoveSpeedChanged?.Invoke(GetAnimationSpeedMultiplier());
         OnMoveSucceeded?.Invoke(direction);
@@ -226,10 +251,17 @@ public class GridPlayerMovement : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / CurrentMoveDuration);
-            transform.position = Vector3.Lerp(startWorld, targetWorld, t);
+            CurrentMoveProgress = t;
+            float moveT = easeJumpMove ? Mathf.SmoothStep(0f, 1f, t) : t;
+
+            // 점프 궤적: 수평 이동 + sin 곡선 높이. 높이는 화면 연출용이며 GridPosition과 무관합니다.
+            VisualHopOffset = Vector3.up * (Mathf.Sin(t * Mathf.PI) * jumpHopHeight);
+            transform.position = Vector3.Lerp(startWorld, targetWorld, moveT) + VisualHopOffset;
             yield return null;
         }
 
+        VisualHopOffset = Vector3.zero;
+        CurrentMoveProgress = 1f;
         transform.position = targetWorld;
 
         HazardTerrainEffect.ApplyOnEnter(_player, target);
@@ -245,7 +277,11 @@ public class GridPlayerMovement : MonoBehaviour
             _player.ActionDelay?.StartDelay(totalCost);
 
         bool keepMoveAnimation = ShouldKeepMoveAnimationAfterMove();
-        if (!keepMoveAnimation)
+        if (keepMoveAnimation)
+        {
+            OnMoveStepLanded?.Invoke();
+        }
+        else
         {
             FinishMoveVisual();
         }
@@ -384,6 +420,7 @@ public class GridPlayerMovement : MonoBehaviour
             StopCoroutine(_moveCoroutine);
             _moveCoroutine = null;
         }
+        VisualHopOffset = Vector3.zero;
 
         Vector3 startWorld = transform.position;
         _player.SetGridPosition(targetGridPos);
@@ -423,6 +460,7 @@ public class GridPlayerMovement : MonoBehaviour
             _moveCoroutine = null;
         }
         IsMoving = false;
+        VisualHopOffset = Vector3.zero;
         OnMoveFinished?.Invoke();
         OnMoveSpeedChanged?.Invoke(1f);
     }

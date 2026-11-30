@@ -245,7 +245,7 @@ public class CameraFollow : MonoBehaviour
         float halfH = planningCamera.orthographicSize;
         float halfW = halfH * planningCamera.aspect;
 
-        Vector3 basePos = target.position + offset;
+        Vector3 basePos = GetFollowTargetPosition() + offset;
 
         float allowedXMin = b.min.x + halfW - basePos.x;
         float allowedXMax = b.max.x - halfW - basePos.x;
@@ -339,7 +339,7 @@ public class CameraFollow : MonoBehaviour
 
         if (target == null) return;
 
-        Vector3 desired = target.position + offset + new Vector3(_planningPan.x, _planningPan.y, 0f) + _shakeOffset;
+        Vector3 desired = GetFollowTargetPosition() + offset + new Vector3(_planningPan.x, _planningPan.y, 0f) + _shakeOffset;
 
         if (smoothing <= 0f)
             transform.position = desired;
@@ -357,11 +357,28 @@ public class CameraFollow : MonoBehaviour
         }
     }
 
+    // 플레이어 점프 이동의 화면용 높이(VisualHopOffset)는 빼고 따라간다 — 카메라가 점프에 같이 출렁이지 않게.
+    private GridPlayerMovement _targetMovement;
+    private Transform _targetMovementOwner;
+
+    private Vector3 GetFollowTargetPosition()
+    {
+        if (_targetMovementOwner != target)
+        {
+            _targetMovementOwner = target;
+            _targetMovement = target != null ? target.GetComponent<GridPlayerMovement>() : null;
+        }
+
+        return _targetMovement != null
+            ? target.position - _targetMovement.VisualHopOffset
+            : target.position;
+    }
+
     // 타깃 위치 변동시 즉시 따라감
     public void SnapToTarget()
     {
         if (target == null) return;
-        transform.position = target.position + offset + new Vector3(_planningPan.x, _planningPan.y, 0f) + _shakeOffset;
+        transform.position = GetFollowTargetPosition() + offset + new Vector3(_planningPan.x, _planningPan.y, 0f) + _shakeOffset;
         _velocity = Vector3.zero;
     }
 

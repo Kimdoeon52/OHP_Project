@@ -61,9 +61,31 @@ public class GridPlayerAnimationController : MonoBehaviour
     [Tooltip("컨트롤러에서 공격 클립 길이를 찾지 못했을 때 사용할 기본 길이입니다.")]
     [SerializeField, Min(0.01f)] private float attackClipLengthFallback = 1.1f;
 
+    [Tooltip("공격 클립(AnimationClip) 이름. 상태 이름과 클립 이름이 달라도 길이를 정확히 찾기 위해 사용합니다.")]
+    [SerializeField] private string attackClipName = "New_Player_Attack";
+
+    [Tooltip("공격 모션을 시작할 정규화 시간. NewPlayer_Attack은 0프레임이 대기 자세라 1프레임(1/9)부터 시작해 반응을 빠르게 합니다.")]
+    [SerializeField, Range(0f, 0.9f)] private float attackStartNormalized = 1f / 9f;
+
+    [Tooltip("공격 모션이 화면에 보이는 최대 시간(초). 공격 간격이 길어도 모션은 이 시간 안에 끝나 굼떠 보이지 않습니다.")]
+    [SerializeField, Min(0.05f)] private float maxAttackVisualDuration = 0.45f;
+
     [Header("Move Visual Readability")]
     [Tooltip("실제 이동 속도는 그대로 두고, 걷기/달리기 모션이 화면에 최소 이 시간만큼 보이게 합니다.")]
     [SerializeField, Min(0f)] private float minMoveAnimationVisibleTime = 0.12f;
+
+    [Header("Jump Move (NewPlayer_Move: 0 준비 / 1 체공 / 2 착지 / 3 회복)")]
+    [Tooltip("이동 클립 프레임 수. 프레임 i는 정규화 시간 (i+0.5)/프레임수 지점을 표시합니다.")]
+    [SerializeField, Min(1)] private int moveClipFrameCount = 4;
+
+    [Tooltip("이동 진행도가 이 값 전까지는 0프레임(준비 자세).")]
+    [SerializeField, Range(0f, 1f)] private float moveTakeoffEndProgress = 0.15f;
+
+    [Tooltip("이동 진행도가 이 값 전까지는 1프레임(체공). 이후 착지까지 2프레임. 체공을 길게 보이려면 이 값을 키우세요.")]
+    [SerializeField, Range(0f, 1f)] private float moveAirEndProgress = 0.8f;
+
+    [Tooltip("회복 프레임을 보여 줄 시간(초). 0이면 바로 Idle.")]
+    [SerializeField, Min(0f)] private float moveRecoveryDuration = 0.08f;
 
     private Animator _animator;
     private SpriteRenderer _spriteRenderer;
@@ -76,6 +98,7 @@ public class GridPlayerAnimationController : MonoBehaviour
     private bool _isMoveVisualActive;
     private bool _isAttackVisualActive;
     private float _cachedAttackClipLength = -1f;
+    private int _currentJumpFrame = -1;
     private float _lastMoveStartedTime;
 
     private void Awake()
@@ -127,6 +150,9 @@ public class GridPlayerAnimationController : MonoBehaviour
     private void Update()
     {
         if (_isDead || !_isSubscribed || _player == null || _player.Movement == null) return;
+
+        UpdateJumpFrame();
+
         if (!_isMoveVisualActive || _player.Movement.IsMoving) return;
 
         // 고속 연속 이동 중에는 이동 코루틴 사이 빈 프레임에 Idle로 빠지지 않게 유지한다.
@@ -149,6 +175,7 @@ public class GridPlayerAnimationController : MonoBehaviour
         _player.Movement.OnMoveSucceeded += OnMoveSucceeded;
         _player.Movement.OnMoveFinished += OnMoveFinished;
         _player.Movement.OnMoveSpeedChanged += OnMoveSpeedChanged;
+        _player.Movement.OnMoveStepLanded += OnMoveStepLanded;
         _player.Combat.OnAttackPerformed += OnAttackPerformed;
         _player.Health.OnDamaged += OnDamaged;
         _player.Health.OnDied += OnDied;
@@ -162,6 +189,7 @@ public class GridPlayerAnimationController : MonoBehaviour
         _player.Movement.OnMoveSucceeded -= OnMoveSucceeded;
         _player.Movement.OnMoveFinished -= OnMoveFinished;
         _player.Movement.OnMoveSpeedChanged -= OnMoveSpeedChanged;
+        _player.Movement.OnMoveStepLanded -= OnMoveStepLanded;
         _player.Combat.OnAttackPerformed -= OnAttackPerformed;
         _player.Health.OnDamaged -= OnDamaged;
         _player.Health.OnDied -= OnDied;
@@ -178,14 +206,59 @@ public class GridPlayerAnimationController : MonoBehaviour
             _moveFinishCoroutine = null;
         }
 
+        // 이동이 공격 모션을 끊는 경우(연속 이동 모드는 공격 직후 이동 가능) 공격 연출 상태를 정리한다.
+        CancelAttackVisual();
+
         _lastMoveStartedTime = Time.time;
         UpdateHorizontalFacing(direction);
         ResetTriggerIfConfigured(moveTriggerName);
         SetBoolIfConfigured(isMovingBoolName, true);
         _isMoveVisualActive = true;
 
-        // Trigger가 남아 겹쳐 재생되는 문제를 막기 위해 이동 상태를 직접 재생한다.
-        PlayStateIfConfigured(runStateName, keepCurrentRunTime: true);
+        // 한 칸 = 점프 한 번. 클립을 일정 속도로 흘리지 않고(그러면 체공이 1/3밖에 안 보임)
+        // Animator를 멈춘 채 이동 진행도에 따라 프레임을 직접 고른다 → Update의 UpdateJumpFrame 참고.
+        if (_animator != null)
+            _animator.speed = 0f;
+        _currentJumpFrame = -1;
+        ShowJumpFrame(0);
+    }
+
+    // 이동 진행도 → 점프 프레임: [0, takeoffEnd) 준비 / [takeoffEnd, airEnd) 체공 / [airEnd, 1] 착지
+    private void UpdateJumpFrame()
+    {
+        if (_isAttackVisualActive || !_isMoveVisualActive) return;
+        if (_player == null || _player.Movement == null || !_player.Movement.IsMoving) return;
+
+        float progress = _player.Movement.CurrentMoveProgress;
+        int frame = progress < moveTakeoffEndProgress ? 0
+                  : progress < moveAirEndProgress ? 1
+                  : 2;
+        ShowJumpFrame(frame);
+    }
+
+    private void ShowJumpFrame(int frame)
+    {
+        if (frame == _currentJumpFrame) return;
+        if (!PlayStateAt(runStateName, GetMoveFrameNormalized(frame))) return;
+
+        _currentJumpFrame = frame;
+        if (_animator != null)
+            _animator.speed = 0f;
+    }
+
+    private float GetMoveFrameNormalized(int frame)
+    {
+        int count = Mathf.Max(1, moveClipFrameCount);
+        return (Mathf.Clamp(frame, 0, count - 1) + 0.5f) / count;
+    }
+
+    // 연속 이동 중 한 칸 착지 — 다음 점프 전까지 착지 자세(2프레임)로 멈춰 둔다.
+    private void OnMoveStepLanded()
+    {
+        if (_isDead || _isAttackVisualActive || !_isMoveVisualActive) return;
+
+        // 2프레임(착지)으로 고정 — 다음 칸 시작 시 0프레임(준비)로 자연스럽게 이어진다.
+        ShowJumpFrame(2);
     }
 
     private void OnMoveFinished()
@@ -194,52 +267,68 @@ public class GridPlayerAnimationController : MonoBehaviour
             return;
 
         float remainingVisibleTime = minMoveAnimationVisibleTime - (Time.time - _lastMoveStartedTime);
-        if (remainingVisibleTime > 0f)
+        _moveFinishCoroutine = StartCoroutine(FinishMoveVisualRoutine(Mathf.Max(0f, remainingVisibleTime)));
+    }
+
+    // 이동 종료: (최소 노출 시간 대기) → 회복 프레임(3프레임) 잠깐 → Idle.
+    // 대기 없이 시작되면 첫 yield 전까지는 즉시 실행된다.
+    private IEnumerator FinishMoveVisualRoutine(float delaySeconds)
+    {
+        if (delaySeconds > 0f)
         {
-            _moveFinishCoroutine = StartCoroutine(FinishMoveVisualAfterDelay(remainingVisibleTime));
-            return;
+            yield return new WaitForSeconds(delaySeconds);
+            if (!CanFinishMoveVisual())
+            {
+                _moveFinishCoroutine = null;
+                yield break;
+            }
         }
 
-        ApplyMoveFinishedVisual();
-    }
-
-    private IEnumerator FinishMoveVisualAfterDelay(float delaySeconds)
-    {
-        yield return new WaitForSeconds(delaySeconds);
-        _moveFinishCoroutine = null;
-
-        if (_isDead)
-            yield break;
-
-        if (_player != null && _player.Movement != null && _player.Movement.IsMoving)
-            yield break;
-
-        ApplyMoveFinishedVisual();
-    }
-
-    private void ApplyMoveFinishedVisual()
-    {
         ResetTriggerIfConfigured(moveTriggerName);
         SetBoolIfConfigured(isMovingBoolName, false);
         _isMoveVisualActive = false;
+
         if (_isAttackVisualActive)
-            return;
+        {
+            _moveFinishCoroutine = null;
+            yield break;
+        }
+
+        _currentJumpFrame = -1;
+        if (moveRecoveryDuration > 0f && PlayStateAt(runStateName, GetMoveFrameNormalized(3)))
+        {
+            if (_animator != null)
+                _animator.speed = 0f;
+
+            yield return new WaitForSeconds(moveRecoveryDuration);
+
+            if (!CanFinishMoveVisual() || _isAttackVisualActive)
+            {
+                _moveFinishCoroutine = null;
+                yield break;
+            }
+        }
+
+        _moveFinishCoroutine = null;
 
         if (_animator != null)
             _animator.speed = 1f;
 
-        // 걷기 클립이 끝나기 기다리지 않고 즉시 Idle로 자른다.
-        PlayStateIfConfigured(idleStateName, keepCurrentRunTime: false);
+        PlayStateAt(idleStateName, 0f);
+    }
+
+    private bool CanFinishMoveVisual()
+    {
+        if (_isDead) return false;
+        return _player == null || _player.Movement == null || !_player.Movement.IsMoving;
     }
 
     private void OnMoveSpeedChanged(float speedMultiplier)
     {
-        if (_isDead || _animator == null) return;
-
-        // GridPlayerMovement가 계산한 배속을 적용한다.
-        // MoveSpeed 5 이후 애니메이션 배속 고정 정책은 이동 스크립트에서 결정한다.
-        _animator.speed = speedMultiplier;
+        // 점프 이동은 OnMoveSucceeded에서 이번 이동 시간(CurrentMoveDuration)에 맞춘 배속을 직접 적용한다.
+        // 기존 걷기용 배속 이벤트는 점프 프레임 동기화를 깨뜨리므로 무시한다.
     }
+
 
     //최종 공격 성공시
     private void OnAttackPerformed(Vector2Int direction)
@@ -249,10 +338,22 @@ public class GridPlayerAnimationController : MonoBehaviour
         GameEvents.OnAudioEventRequested?.Invoke(AudioEventId.PlayerAttack);
         UpdateHorizontalFacing(direction);
         ResetTriggerIfConfigured(hurtTriggerName);
+        _currentJumpFrame = -1;
         ApplyAttackAnimationSpeed();
 
-        if (!PlayStateIfConfigured(attackStateName, keepCurrentRunTime: false))
+        // 0프레임(대기 자세)은 건너뛰고 들어올리기부터 시작해 입력 직후 바로 휘두르는 느낌을 준다.
+        if (!PlayStateAt(attackStateName, attackStartNormalized))
             SetTriggerIfConfigured(attackTriggerName);
+    }
+
+    private void CancelAttackVisual()
+    {
+        if (_attackSpeedCoroutine != null)
+        {
+            StopCoroutine(_attackSpeedCoroutine);
+            _attackSpeedCoroutine = null;
+        }
+        _isAttackVisualActive = false;
     }
 
     private void OnDamaged(int damage)
@@ -324,18 +425,28 @@ public class GridPlayerAnimationController : MonoBehaviour
     {
         yield return new WaitForSeconds(delaySeconds);
 
-        if (_animator != null && !_isDead)
-            _animator.speed = _isMoveVisualActive ? _animator.speed : 1f;
-
         _isAttackVisualActive = false;
         _attackSpeedCoroutine = null;
+
+        if (_animator == null || _isDead)
+            yield break;
+
+        // 이동 연출이 진행 중이면 이동 쪽이 배속/상태를 관리하므로 건드리지 않는다.
+        bool isMoving = _isMoveVisualActive || (_player != null && _player.Movement != null && _player.Movement.IsMoving);
+        if (isMoving)
+            yield break;
+
+        // 공격 클립이 Loop라서 그대로 두면 다시 휘두르므로 직접 Idle로 돌린다.
+        _animator.speed = 1f;
+        PlayStateAt(idleStateName, 0f);
     }
 
     private float GetAttackAnimationSpeed(float targetDuration)
     {
-        float clipLength = GetAttackClipLength();
+        // 시작 프레임을 건너뛴 만큼 실제 재생 구간이 짧아진다.
+        float playLength = GetAttackClipLength() * (1f - attackStartNormalized);
         float safeDuration = Mathf.Max(0.01f, targetDuration);
-        float speed = clipLength / safeDuration;
+        float speed = playLength / safeDuration;
         return Mathf.Clamp(speed, 1f, maxAttackAnimationSpeed);
     }
 
@@ -345,7 +456,10 @@ public class GridPlayerAnimationController : MonoBehaviour
             ? _player.Combat.GetMeleeActionInterval()
             : attackSpeedResetDelay;
 
-        return Mathf.Max(minAttackAnimationDuration, actionInterval);
+        // 공격 간격이 길어도 모션은 maxAttackVisualDuration 안에 끝내 굼떠 보이지 않게 한다.
+        // 공격속도가 빨라 간격이 더 짧으면 그 간격에 맞춰 빨라진다.
+        float duration = Mathf.Min(actionInterval, maxAttackVisualDuration);
+        return Mathf.Max(minAttackAnimationDuration, duration);
     }
 
     private float GetAttackClipLength()
@@ -353,24 +467,32 @@ public class GridPlayerAnimationController : MonoBehaviour
         if (_cachedAttackClipLength > 0f)
             return _cachedAttackClipLength;
 
-        _cachedAttackClipLength = attackClipLengthFallback;
-
-        if (_animator == null || _animator.runtimeAnimatorController == null)
-            return _cachedAttackClipLength;
-
-        foreach (AnimationClip clip in _animator.runtimeAnimatorController.animationClips)
-        {
-            if (clip != null && clip.name == attackStateName)
-            {
-                _cachedAttackClipLength = Mathf.Max(0.01f, clip.length);
-                break;
-            }
-        }
-
+        _cachedAttackClipLength = FindClipLength(attackClipName, attackStateName, attackClipLengthFallback);
         return _cachedAttackClipLength;
     }
 
-    private bool PlayStateIfConfigured(string stateName, bool keepCurrentRunTime)
+    // 상태 이름과 클립 이름이 다를 수 있으므로(예: 상태 "warrior single swing1" / 클립 "New_Player_Attack")
+    // 클립 이름 → 상태 이름 순서로 찾고, 없으면 fallback을 쓴다.
+    private float FindClipLength(string clipName, string stateName, float fallback)
+    {
+        if (_animator == null || _animator.runtimeAnimatorController == null)
+            return fallback;
+
+        AnimationClip[] clips = _animator.runtimeAnimatorController.animationClips;
+        foreach (string name in new[] { clipName, stateName })
+        {
+            if (string.IsNullOrEmpty(name)) continue;
+            foreach (AnimationClip clip in clips)
+            {
+                if (clip != null && clip.name == name)
+                    return Mathf.Max(0.01f, clip.length);
+            }
+        }
+
+        return fallback;
+    }
+
+    private bool PlayStateAt(string stateName, float normalizedTime)
     {
         if (string.IsNullOrEmpty(stateName) || !CanUseAnimator())
             return false;
@@ -379,18 +501,8 @@ public class GridPlayerAnimationController : MonoBehaviour
         if (!_animator.HasState(baseLayerIndex, stateHash))
             return false;
 
-        float normalizedTime = 0f;
-        if (keepCurrentRunTime && IsCurrentState(stateHash))
-            normalizedTime = _animator.GetCurrentAnimatorStateInfo(baseLayerIndex).normalizedTime;
-
         _animator.Play(stateHash, baseLayerIndex, normalizedTime);
         return true;
-    }
-
-    private bool IsCurrentState(int stateHash)
-    {
-        if (_animator == null) return false;
-        return _animator.GetCurrentAnimatorStateInfo(baseLayerIndex).shortNameHash == stateHash;
     }
 
     private void SetTriggerIfConfigured(string triggerName)
