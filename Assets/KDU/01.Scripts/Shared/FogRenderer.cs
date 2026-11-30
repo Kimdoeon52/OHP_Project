@@ -90,11 +90,17 @@ public class FogRenderer : Singleton<FogRenderer>
         }
     }
 
+    // 지도 스크롤 — 전 칸을 탐험 상태로 (안개 꺼진 층은 무시)
     public void SetTileExplored()
     {
-		foreach (var cell in GridSystem.Instance.GetAllCells())
-		{
-			fogTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), exploredTile);
-		}
-	}
+        if (!_fogEnabled)
+            return;
+        if (fogTilemap == null || exploredTile == null || GridSystem.Instance == null)
+            return;
+
+        foreach (var cell in GridSystem.Instance.GetAllCells())
+        {
+            fogTilemap.SetTile(new Vector3Int(cell.x, cell.y, 0), exploredTile);
+        }
+    }
 }
