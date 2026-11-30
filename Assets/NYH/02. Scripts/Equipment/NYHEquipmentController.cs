@@ -332,7 +332,7 @@ public class NYHEquipmentController : MonoBehaviour
     /// <summary>
     /// 지정한 아이템을 현재 플레이어가 장착할 수 있는 조건(요구 레벨, 힘)인지 사전에 검증합니다.
     /// </summary>
-    public bool CanEquip(ItemBase itemData)
+    public bool CanEquip(ItemBase itemData, ItemInstance instance = null)
     {
         if (itemData == null) return false;
 
@@ -340,7 +340,7 @@ public class NYHEquipmentController : MonoBehaviour
         EquipmentSlot slot = ResolveSlot(itemData, profile);
         if (slot == EquipmentSlot.None) return false;
 
-        return MeetsEquipRequirements(itemData, profile);
+        return MeetsEquipRequirements(itemData, profile, GetRequirementEnhanceLevel(instance));
     }
 
     /// <summary>
@@ -360,14 +360,14 @@ public class NYHEquipmentController : MonoBehaviour
     /// <summary>
     /// 대상 아이템 데이터가 들어갈 기본 슬롯과 인덱스를 판별해 반환합니다.
     /// </summary>
-    public bool TryGetTargetSlotFor(ItemBase itemData, out EquipmentSlot slot, out int slotIndex)
+    public bool TryGetTargetSlotFor(ItemBase itemData, out EquipmentSlot slot, out int slotIndex, ItemInstance instance = null)
     {
         slot = EquipmentSlot.None;
         slotIndex = 0;
 
         // 자동 장착 전에 슬롯과 조건을 모두 확인합니다.
         // 실패하면 장착/교체 시도를 하지 않아 인벤토리 상태가 바뀌지 않습니다.
-        if (itemData == null || !CanEquip(itemData))
+        if (itemData == null || !CanEquip(itemData, instance))
             return false;
 
         // 반지는 0번 칸이 차 있으면 1번 칸을 우선 선택하는 기존 GetDefaultKey 규칙을 그대로 따릅니다.
@@ -850,7 +850,13 @@ public class NYHEquipmentController : MonoBehaviour
     // 요구 조건용 강화 수치 — 미감정 장비는 강화 보정 없이 0강으로 취급
     private static int GetRequirementEnhanceLevel(NYHEquipmentItemInstance item)
     {
-        if (item != null && item.SourceInstance is EquipmentInstance equipmentInstance && equipmentInstance.isAnalyzed)
+        return GetRequirementEnhanceLevel(item != null ? item.SourceInstance : null);
+    }
+
+    // 감정된 장비만 강화 단계만큼 요구 힘 감소
+    private static int GetRequirementEnhanceLevel(ItemInstance instance)
+    {
+        if (instance is EquipmentInstance equipmentInstance && equipmentInstance.isAnalyzed)
             return equipmentInstance.enhanceLevel;
 
         return 0;

@@ -58,7 +58,6 @@ public class RingData : ItemBase
         return $"[{LocalizedName}]  <color=red>{LocalizationManager.GetOrDefault("msg_미감정", "Unidentified")}</color>\n" +
                $"--------------------\n" +
                $"{LocalizedDescription}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}: {CanUseStrength}\n" +
                $"{LocalizationManager.GetOrDefault("msg_효과", "Effect")}: {LocalizedEffect} +{value}";
     }
 }

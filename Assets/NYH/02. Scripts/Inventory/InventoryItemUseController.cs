@@ -133,7 +133,7 @@ namespace PrototypeRT
             if (equipmentController == null)
                 return false;
 
-            if (!equipmentController.TryGetTargetSlotFor(item.ItemData, out EquipmentSlot slot, out int slotIndex))
+            if (!equipmentController.TryGetTargetSlotFor(item.ItemData, out EquipmentSlot slot, out int slotIndex, item.ItemInstance))
                 return false;
 
             // 교체 장비가 생기는 경우, 먼저 인벤토리에 되돌릴 공간을 확인해서 장비가 사라지는 상황을 막습니다.

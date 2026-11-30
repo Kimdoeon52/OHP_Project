@@ -84,7 +84,6 @@ public class RingInstance : EquipmentInstance
         return $"[{Ring.LocalizedName}] {(enhanceLevel > 0 ? $"<color=yellow>+{enhanceLevel}</color>" : "")}\n" +
                $"--------------------\n" +
                $"{Ring.LocalizedDescription}\n" +
-               $"{LocalizationManager.GetOrDefault("msg_착용힘", "STR Required")}: {GetRequiredStrength()}\n" +
                $"{LocalizationManager.GetOrDefault("msg_효과", "Effect")}: {Ring.LocalizedEffect} {(enhanceValue >= 0 ? "+" : "")}{enhanceValue}";
     }
 
