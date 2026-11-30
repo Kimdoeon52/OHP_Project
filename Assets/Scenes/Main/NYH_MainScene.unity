@@ -43400,9 +43400,7 @@ MonoBehaviour:
   continueSceneName: NYH_Grid
   challengeSceneName: NYH_Grid
   mainMenuSceneName: MainMeun
-  tutorialSceneName: KDU_Tuto
   continueButton: {fileID: 1445976167}
-  continueSaveKey: HasContinueSave
 --- !u!1 &894388789
 GameObject:
   m_ObjectHideFlags: 0
@@ -47741,7 +47739,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 28}
+  m_SizeDelta: {x: 0, y: 50}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!1 &1001745869
 GameObject:
@@ -64546,7 +64544,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 20}
+  m_SizeDelta: {x: 0, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1335835282
 MonoBehaviour:
@@ -66959,6 +66957,7 @@ MonoBehaviour:
   tooltipText: {fileID: 438408584}
   rootCanvas: {fileID: 285818376}
   offset: {x: 50, y: -100}
+  edgePadding: 8
 --- !u!1 &1391963398
 GameObject:
   m_ObjectHideFlags: 0
@@ -99622,7 +99621,6 @@ MonoBehaviour:
   criticalSfxPoolSize: 3
   playerDamagedCue: {fileID: 11400000, guid: f2cc6c4d4b093d240af2e74194c7e7b4, type: 2}
   enemyKilledCue: {fileID: 11400000, guid: 37e08d12ea7809545a2f9b2c41891863, type: 2}
-  trapTriggeredCue: {fileID: 0}
   chestOpenedCue: {fileID: 11400000, guid: 6ad9172a375b92948a7c6e9fe68d1713, type: 2}
   keyAcquiredCue: {fileID: 11400000, guid: 43d55d78dff41844594272fb496df358, type: 2}
   itemPurchasedCue: {fileID: 11400000, guid: 98113314ba3eb7744b49e452c171e134, type: 2}
