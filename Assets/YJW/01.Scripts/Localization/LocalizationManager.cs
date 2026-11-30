@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class LocalizationManager : PersistentSingleton<LocalizationManager>
@@ -1230,6 +1230,15 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
         { "msg_상점대사7", new Dictionary<Language, string> {
             { Language.Korean, "여기가 어디지?" },
             { Language.English, "Where am I?" }
+        }},
+        //------------------------------------------- 전투 텍스트
+        { "msg_빗나감", new Dictionary<Language, string> {
+            { Language.Korean, "빗나감" },
+            { Language.English, "Miss" }
+        }},
+        { "msg_방어", new Dictionary<Language, string> {
+            { Language.Korean, "방어" },
+            { Language.English, "Block" }
         }},
     };
 

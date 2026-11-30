@@ -83,7 +83,21 @@ public class CombatFloatingTextSpawner : MonoBehaviour
         float fontSize = request.Type == CombatTextType.CriticalDamage ? criticalFontSize : normalFontSize;
         
         // 생성된 텍스트 뷰 컴포넌트를 수치 메시지와 연출 속성으로 초기화합니다.
-        view.Init(request.Text, color, fontSize, lifetime, riseOffset);
+        view.Init(ResolveText(request), color, fontSize, lifetime, riseOffset);
+    }
+
+    // 빗나감·방어 텍스트는 현재 언어 설정에 맞춰 변환
+    private static string ResolveText(CombatTextRequest request)
+    {
+        switch (request.Type)
+        {
+            case CombatTextType.Miss:
+                return LocalizationManager.GetOrDefault("msg_빗나감", request.Text);
+            case CombatTextType.Block:
+                return LocalizationManager.GetOrDefault("msg_방어", request.Text);
+            default:
+                return request.Text;
+        }
     }
 
     /// <summary>
