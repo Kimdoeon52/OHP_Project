@@ -476,6 +476,10 @@ namespace PrototypeRT
             if (windowRoot != null)
                 windowRoot.SetActive(false);
 
+            // 사망 후엔 시스템 창을 열 수 없으므로 설정 버튼도 비활성 (재시작/메인은 씬 재로드로 복구)
+            if (mainToSystemButton != null)
+                mainToSystemButton.interactable = false;
+
             CloseAllModalPanels();
             ClearMainTabSelection();
             _lastWindowActive = IsWindowActive();
