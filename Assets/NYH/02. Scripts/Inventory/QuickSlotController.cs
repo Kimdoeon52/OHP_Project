@@ -34,6 +34,10 @@ namespace PrototypeRT
         private GridPlayer _player;
         private bool _inputSubscribed;
 
+        // 투척 슬롯 선택 중 조준 커서 표시 여부
+        private InventoryTargetingController _targetingController;
+        private bool _aimCursorActive;
+
         /// <summary>
         /// 퀵슬롯 배치/사용/삭제 등 표시가 바뀌는 순간 HUD가 갱신할 수 있도록 알립니다.
         /// </summary>
@@ -67,6 +71,9 @@ namespace PrototypeRT
 
             // 행동 딜레이, 사망 여부, Safe Room 상태를 확인하기 위해 플레이어 참조를 캐시합니다.
             _player = FindFirstObjectByType<GridPlayer>();
+
+            // 투척 조준 커서 텍스처 공급처
+            _targetingController = FindFirstObjectByType<InventoryTargetingController>(FindObjectsInactive.Include);
         }
 
         private void Start()
@@ -113,6 +120,53 @@ namespace PrototypeRT
                 inventoryController.OnInventoryChanged -= RaiseQuickSlotsChanged;
 
             UnsubscribePlayerInput();
+            SetAimCursor(false);
+        }
+
+        private void Update()
+        {
+            // 인벤토리 조준/주문서 사용 중엔 그쪽이 커서를 관리
+            if (_targetingController != null && _targetingController.IsTargeting)
+            {
+                _aimCursorActive = false;
+                return;
+            }
+
+            SetAimCursor(ShouldShowAimCursor());
+        }
+
+        // 선택 슬롯이 투척 아이템이고 지금 던질 수 있는 상태인지
+        private bool ShouldShowAimCursor()
+        {
+            if (KeyBindingManager.ShouldBlockGameplayInput)
+                return false;
+
+            // 세이프룸 플래닝 중엔 좌클릭이 카메라 드래그라 던질 수 없음
+            if (CameraFollow.Instance != null && CameraFollow.Instance.IsPlanningMode)
+                return false;
+
+            if (_player == null || _player.Health == null || _player.Health.IsDead)
+                return false;
+
+            InventoryItem item = GetItem(SelectedIndex);
+            if (item == null || item.ItemData == null)
+                return false;
+
+            if (item.ItemInstance is ThrowableWeaponInstance throwableWeapon)
+                return throwableWeapon.currentDurabilities != null && throwableWeapon.currentDurabilities.Count > 0;
+
+            return item.ItemData is IThrowable;
+        }
+
+        // 상태가 바뀔 때만 커서 교체
+        private void SetAimCursor(bool active)
+        {
+            if (_aimCursorActive == active)
+                return;
+
+            _aimCursorActive = active;
+            Texture2D cursor = active && _targetingController != null ? _targetingController.ThrowCursor : null;
+            Cursor.SetCursor(cursor, Vector2.zero, CursorMode.Auto);
         }
 
         /// <summary>

@@ -71,6 +71,9 @@ namespace PrototypeRT
 
         public bool IsTargeting => _mode != InventoryTargetingMode.None;
 
+        // 투척 조준 커서 (퀵슬롯 투척 선택 시 공용)
+        public Texture2D ThrowCursor => throwPotionCursor;
+
         // IsTargeting이 false가 된 직후에도, 해당 클릭 프레임 동안은 인벤/장비의 일반 클릭 처리를 막아야 합니다.
         public bool BlocksPointerInput => IsTargeting || Time.frameCount == _blockPointerInputFrame || _blockPointerInputUntilLeftReleased;
 

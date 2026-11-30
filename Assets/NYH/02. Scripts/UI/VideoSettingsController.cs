@@ -220,16 +220,24 @@ namespace PrototypeRT
             if (modeIndex < 0 || modeIndex >= ScreenModes.Length)
                 modeIndex = 0;
 
-            Vector2Int res = _resolutions[resIndex];
             FullScreenMode mode = ScreenModes[modeIndex];
 
-            // 창모드 + 모니터 해상도와 완전히 같은 해상도 조합은 타이틀바 높이만큼 창이 화면보다 커져
-            // 아래쪽이 화면 밖으로 밀려난다. 테두리 없는 창모드로 자동 전환해 화면에 정확히 맞춘다.
-            if (mode == FullScreenMode.Windowed
-                && res.x == Screen.currentResolution.width
-                && res.y == Screen.currentResolution.height)
-                mode = FullScreenMode.FullScreenWindow;
+            // 창모드인데 모니터보다 작지 않으면 타이틀바만큼 화면 밖으로 밀림 — 한 단계 작은 해상도로 내림
+            if (mode == FullScreenMode.Windowed && !FitsInWindow(_resolutions[resIndex]))
+            {
+                int smaller = FindLargestWindowFitIndex();
+                if (smaller >= 0 && smaller != resIndex)
+                {
+                    resIndex = smaller;
+                    if (resolutionDropdown != null)
+                    {
+                        resolutionDropdown.SetValueWithoutNotify(resIndex);
+                        resolutionDropdown.RefreshShownValue();
+                    }
+                }
+            }
 
+            Vector2Int res = _resolutions[resIndex];
             Screen.SetResolution(res.x, res.y, mode);
             StartCoroutine(ForceTmpRedrawNextFrame());
         }
@@ -277,6 +285,28 @@ namespace PrototypeRT
 
             // 저장값이 목록에 없으면 가장 큰(마지막) 해상도를 기본으로 쓴다.
             return _resolutions.Count - 1;
+        }
+
+        // 창모드로 모니터 안에 들어가는 해상도인지
+        private static bool FitsInWindow(Vector2Int res)
+        {
+            return res.x < Screen.currentResolution.width && res.y < Screen.currentResolution.height;
+        }
+
+        // 창모드로 들어가는 가장 큰 해상도 (없으면 -1)
+        private int FindLargestWindowFitIndex()
+        {
+            int best = -1;
+            for (int i = 0; i < _resolutions.Count; i++)
+            {
+                if (!FitsInWindow(_resolutions[i]))
+                    continue;
+
+                if (best < 0 || _resolutions[i].x * _resolutions[i].y > _resolutions[best].x * _resolutions[best].y)
+                    best = i;
+            }
+
+            return best;
         }
 
         private int FindScreenModeIndex(FullScreenMode mode)
