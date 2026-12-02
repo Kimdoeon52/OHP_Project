@@ -85,7 +85,8 @@ public class DebugConsoleWindow : MonoBehaviour
     private GUIStyle _richLabel;
     private GUIStyle _headerLabel;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    // 정식(릴리즈) 빌드에서도 F1 / ` 키로 디버그 콘솔을 열 수 있도록 항상 생성한다.
+    // 배포용 빌드에서 막고 싶으면 이 메서드를 다시 #if UNITY_EDITOR || DEVELOPMENT_BUILD 로 감싸면 된다.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
@@ -96,7 +97,6 @@ public class DebugConsoleWindow : MonoBehaviour
         DontDestroyOnLoad(go);
         go.AddComponent<DebugConsoleWindow>();
     }
-#endif
 
     private void OnDisable()
     {

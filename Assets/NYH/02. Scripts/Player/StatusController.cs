@@ -74,7 +74,9 @@ public class StatusController : MonoBehaviour
 
     private void Update()
     {
-        if (TimeSystem.Instance != null && !TimeSystem.Instance.IsRunning)
+        // 타이머가 멈춘 상태(세이프룸 등)에서는 상태이상도 멈춘다.
+        // 단, 시간이 무한(15층 보스전)이면 타이머가 꺼져 있어도 게임은 진행 중이므로 정상적으로 흐르게 한다.
+        if (TimeSystem.Instance != null && !TimeSystem.Instance.IsRunning && !TimeSystem.Instance.IsInfinite)
             return;
 
         TickStatuses(Time.deltaTime);

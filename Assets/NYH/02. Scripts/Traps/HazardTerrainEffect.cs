@@ -9,7 +9,13 @@ public static class HazardTerrainEffect
 
     private static readonly StatusType HazardDamageStatusType = StatusType.Poison;
 
+    // 맵 hazard 칸 + 하데스 용암 장판 칸 모두 hazard로 취급 (이동 비용 2배, 둔화, 밟는 소리 공통)
     public static bool IsHazardCell(Vector2Int cell)
+    {
+        return IsMapHazardCell(cell) || Lava.IsLavaCell(cell);
+    }
+
+    private static bool IsMapHazardCell(Vector2Int cell)
     {
         return MapGenerator.Instance != null
             && MapGenerator.Instance.HazardCells != null
@@ -34,6 +40,13 @@ public static class HazardTerrainEffect
 
         MagicData magic = GetArmorMagic(entity);
         bool emptyStep = magic?.HalvesHazardDamage == true;
+
+        // 용암 장판: hazard와 같은 둔화 + 독 대신 화상
+        if (Lava.IsLavaCell(cell) && !IsMapHazardCell(cell))
+        {
+            Lava.ApplyLavaStatus(entity, cell, emptyStep, emptyStep);
+            return;
+        }
 
         if (!emptyStep)
             TrapEffectUtility.RequestStatus(entity, cell, StatusType.Slow, HazardSlowDurationTurns, 1);

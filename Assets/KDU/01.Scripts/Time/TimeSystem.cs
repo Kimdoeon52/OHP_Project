@@ -7,6 +7,9 @@ public class TimeSystem : Singleton<TimeSystem>
     public float TimeRemaining { get; private set; }
     public bool IsRunning { get; private set; }
 
+    // 15층 보스전처럼 시간이 무한으로 설정된 상태. 타이머는 꺼져 있지만 게임이 멈춘 것은 아니다.
+    public bool IsInfinite => float.IsPositiveInfinity(TimeRemaining);
+
     protected override void Awake()
     {
         base.Awake();
