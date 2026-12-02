@@ -36,13 +36,14 @@ public class EnemyGolem : EnemyBase
             return;
         }
 
-        // 시드 결정론 유지 — 맵 생성과 같은 난수원을 쓴다
-        DungeonRandom rng = MapGenerator.Instance != null ? MapGenerator.Instance.Rng : null;
-        if (rng == null)
+        // 장비 전용 스트림 — 전투 난수 소비와 무관하게 시드로 고정
+        var mg = MapGenerator.Instance;
+        if (mg == null)
         {
             Debug.LogWarning($"{name}: MapGenerator 없음 — 무기 롤링 생략.");
             return;
         }
+        DungeonRandom rng = DungeonRandom.ForStream(mg.CurrentSeed, mg.CurrentDepth, RngStream.EnemyGear);
 
         // 1. 무작위 무기 선택
         CloseWeapon selectedWeapon = dropCandidateWeapons[rng.Range(0, dropCandidateWeapons.Length)];

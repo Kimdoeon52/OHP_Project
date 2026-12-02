@@ -20,6 +20,9 @@ public class MapGenerator : Singleton<MapGenerator>
     [SerializeField] private BuilderPool builderPool;
     [SerializeField] private PainterPool painterPool;
 
+    // 빌드 재시도 횟수
+    private const int MaxBuildAttempts = 5;
+
     [Header("보스 층 배수")]
     [SerializeField] private int bossDepthInterval = 5;
 
@@ -168,7 +171,7 @@ public class MapGenerator : Singleton<MapGenerator>
             _pendingBossExitCell = bossExitCell;
 
             if (Spawner != null)
-                Spawner.Spawn(bossRooms, depth, Rng);
+                Spawner.Spawn(bossRooms, depth, DungeonRandom.ForStream(runSeed, depth, RngStream.Enemy));
 
             return bossRooms;
         }
@@ -195,10 +198,7 @@ public class MapGenerator : Singleton<MapGenerator>
         if (feelingPool == null)
             Debug.LogWarning("[MapGenerator] feelingpool 비었음");
 
-        var rooms = InitializeRooms(depth, Rng);
-        feeling?.ApplyToInit(rooms);
-
-        rooms = builder.Build(rooms, Rng);
+        var rooms = BuildRooms(depth, builder, feeling);
         if (rooms == null)
             return null;
 
@@ -213,32 +213,33 @@ public class MapGenerator : Singleton<MapGenerator>
 
         SpawnExitMarker(exitCell);
 
+        // 스폰은 단계별 독립 스트림 사용
         if (Spawner != null)
         {
             feeling?.ApplyToSpawn(Spawner);
-            Spawner.Spawn(rooms, depth, Rng);
+            Spawner.Spawn(rooms, depth, DungeonRandom.ForStream(runSeed, depth, RngStream.Enemy));
         }
 
         // 문 배치
         PlaceDoors(rooms);
 
         // 열쇠 배치
-        SpawnKeys(rooms);
+        SpawnKeys(rooms, DungeonRandom.ForStream(runSeed, depth, RngStream.Key));
 
         // 스포너 간 셀 점유 초기화 (상자/아이템/골드 중복 배치 방지)
         SpawnCells.ResetOccupied();
 
         // 상자 배치
         if (chestSpawner != null)
-            chestSpawner.Spawn(rooms, Rng);
+            chestSpawner.Spawn(rooms, DungeonRandom.ForStream(runSeed, depth, RngStream.Chest));
 
         // 바닥 아이템 배치
         if (mapItemSpawner != null)
-            mapItemSpawner.Spawn(rooms, depth, CurrentSeed, Rng);
+            mapItemSpawner.Spawn(rooms, depth, CurrentSeed, DungeonRandom.ForStream(runSeed, depth, RngStream.Item));
 
         // 상점 배치 (1/6/11층 Safe Room)
         if (shopSpawner != null && IsShopDepth(depth))
-            shopSpawner.Spawn(rooms, depth, Rng);
+            shopSpawner.Spawn(rooms, depth, DungeonRandom.ForStream(runSeed, depth, RngStream.Shop));
 
         ComputeMapBounds(rooms);
 
@@ -254,6 +255,25 @@ public class MapGenerator : Singleton<MapGenerator>
     public bool IsShopDepth(int depth)
     {
         return depth == 1 || depth == 6 || depth == 11;
+    }
+
+    // 방 초기화 + 빌드, Safe 배치 실패 시 재시도
+    private List<RoomData> BuildRooms(int depth, ILayoutBuilder builder, FloorFeeling feeling)
+    {
+        for (int attempt = 0; attempt < MaxBuildAttempts; attempt++)
+        {
+            var rooms = InitializeRooms(depth, Rng);
+            feeling?.ApplyToInit(rooms);
+
+            var built = builder.Build(rooms, Rng);
+            if (built != null && built.Exists(r => r.type == RoomType.Safe))
+                return built;
+
+            Debug.LogWarning($"[MapGenerator] 빌드 실패 재시도 {attempt + 1}/{MaxBuildAttempts} seed={CurrentSeed} depth={depth}");
+        }
+
+        Debug.LogError($"[MapGenerator] 빌드 최종 실패 seed={CurrentSeed} depth={depth}");
+        return null;
     }
 
     private List<RoomData> InitializeRooms(int depth, DungeonRandom rng)
@@ -584,7 +604,7 @@ public class MapGenerator : Singleton<MapGenerator>
     }
 
     // 열쇠 배치
-    private void SpawnKeys(List<RoomData> rooms)
+    private void SpawnKeys(List<RoomData> rooms, DungeonRandom rng)
     {
         if (specialKeyPickupPrefab == null)
             return;
@@ -631,7 +651,7 @@ public class MapGenerator : Singleton<MapGenerator>
         if (candidates.Count == 0) 
             return;
 
-        var cell = Rng.Pick(candidates);
+        var cell = rng.Pick(candidates);
         Vector3 pos = GridSystem.Instance != null ? GridSystem.Instance.GridToWorld(cell) : new Vector3(cell.x, cell.y, 0);
         var pickup = Instantiate(specialKeyPickupPrefab, pos, Quaternion.identity);
         pickup.Initialize(cell, KeyType.SpecialRoom);

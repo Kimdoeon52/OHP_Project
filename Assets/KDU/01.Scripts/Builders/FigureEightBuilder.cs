@@ -79,7 +79,8 @@ public class FigureEightBuilder : ScriptableObject, ILayoutBuilder
         ConnectLoop(loopA, allRooms, rng);
         ConnectLoop(loopB, allRooms, rng);
 
-        BuilderUtils.AttachBranchRooms(rooms, allRooms, rng);
+        if (!BuilderUtils.AttachBranchRooms(rooms, allRooms, rng))
+            return null;
 
         var distances = MapGraph.BFSDistances(safe);
         foreach (var r in allRooms)

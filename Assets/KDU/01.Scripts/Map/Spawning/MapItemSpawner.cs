@@ -109,12 +109,14 @@ public class MapItemSpawner : MonoBehaviour
 
         SpawnScheduled(rooms, depth, runSeed, rng);
         SpawnGuaranteed(rooms, rng);
-        SpawnVisionLimitTorch(rooms, rng);
         SpawnPerFloorOneOf(rooms, rng);
-        SpawnTraitEmergencyFood(rooms, rng);
         SpawnRandom(rooms, rng);
         SpawnGold(rooms, rng);
         SpawnSubtypeRooms(rooms, depth, rng);
+
+        // 플레이어 선택에 따라 달라지는 배치는 맨 뒤
+        SpawnVisionLimitTorch(rooms, rng);
+        SpawnTraitEmergencyFood(rooms, rng);
     }
 
     // 빵/비상 식량 — 매 층 후보 중 균등하게 1개 등장, 확률로 2개째 추가 (보스 층은 Spawn 미호출로 자동 제외)

@@ -48,7 +48,8 @@ public class LoopBuilder : ScriptableObject, ILayoutBuilder
             BuilderUtils.ConnectWithTunnel(a, b, allRooms, rng);
         }
 
-        BuilderUtils.AttachBranchRooms(rooms, allRooms, rng);
+        if (!BuilderUtils.AttachBranchRooms(rooms, allRooms, rng))
+            return null;
 
         var safe = rooms.Find(r => r.type == RoomType.Safe);
         var distances = MapGraph.BFSDistances(safe);

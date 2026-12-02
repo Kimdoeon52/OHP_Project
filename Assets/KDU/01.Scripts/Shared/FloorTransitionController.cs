@@ -98,6 +98,10 @@ public class FloorTransitionController : MonoBehaviour
         if (!ValidateDeps())
             return;
 
+        // 출구 진입 즉시 타이머 확정 정지 — 페이드 중 게이트가 타이머 재시작하지 않게
+        safeRoomGate?.Disarm();
+        TimeSystem.Instance?.StopTimer();
+
         // 최종층 Exit = 승리. 다음 층 없음.
         if (runState.CurrentDepth >= finalDepth)
         {

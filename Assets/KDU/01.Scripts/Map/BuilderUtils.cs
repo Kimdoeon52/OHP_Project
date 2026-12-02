@@ -118,36 +118,56 @@ public static class BuilderUtils
 
     // 룰타일을 위해 벽을 띄움
     private const int BranchAttempts = 16;
+    // Safe 복도 길이 — 3 이상이어야 Safe 문 위에서 다음 방 문이 안 열림
+    private const int SafeGap = 3;
     private const int SpecialGap = 2;
     private const int SecretGap = 4;
     private const int BranchClearance = 2;
+    // Safe 폴백 시 복도 최대 추가 길이
+    private const int SafeFallbackExtraGap = 6;
     private static readonly Vector2Int[] Dirs4 = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
 
-    public static void AttachBranchRooms(List<RoomData> rooms, List<RoomData> allRooms, DungeonRandom rng)
+    // 브랜치 방 부착 — Safe 배치 실패 시 false
+    public static bool AttachBranchRooms(List<RoomData> rooms, List<RoomData> allRooms, DungeonRandom rng)
     {
+        foreach (var r in rooms)
+        {
+            if (r.type != RoomType.Safe)
+                continue;
+
+            if (!AttachBranchRoom(r, allRooms, rng) && !AttachSafeFallback(r, allRooms))
+            {
+                Debug.LogWarning("[BuilderUtils] Safe 배치 실패");
+                return false;
+            }
+        }
+
         var failed = new List<RoomData>();
         foreach (var r in rooms)
         {
-            if (r.type != RoomType.Safe) continue;
-            if (!AttachBranchRoom(r, allRooms, rng)) failed.Add(r);
+            if (r.type != RoomType.Special && r.type != RoomType.Secret)
+                continue;
+
+            if (!AttachBranchRoom(r, allRooms, rng))
+                failed.Add(r);
         }
-        foreach (var r in rooms)
+        foreach (var f in failed)
         {
-            if (r.type != RoomType.Special && r.type != RoomType.Secret) continue;
-            if (!AttachBranchRoom(r, allRooms, rng)) failed.Add(r);
+            rooms.Remove(f);
+            allRooms.Remove(f);
         }
-        foreach (var f in failed) { rooms.Remove(f); allRooms.Remove(f); }
+        return true;
     }
 
     public static bool AttachBranchRoom(RoomData branch, List<RoomData> allRooms, DungeonRandom rng)
     {
         var hosts = allRooms.FindAll(r => r.type == RoomType.Normal && r.floorCells != null && r.floorCells.Count > 0);
-        if (hosts.Count == 0) 
+        if (hosts.Count == 0)
             return false;
         var obstacles = allRooms.FindAll(r => r.floorCells != null && r.floorCells.Count > 0);
 
         bool outward = branch.type == RoomType.Secret;
-        int gap = outward ? SecretGap : SpecialGap;
+        int gap = BranchGap(branch.type);
         Vector2 centroid = Centroid(obstacles);
         int bw = branch.bounds.width;
         int bh = branch.bounds.height;
@@ -168,6 +188,80 @@ public static class BuilderUtils
             }
         }
         return false;
+    }
+
+    private static int BranchGap(RoomType type)
+    {
+        switch (type)
+        {
+            case RoomType.Safe:
+                return SafeGap;
+            case RoomType.Secret:
+                return SecretGap;
+            default:
+                return SpecialGap;
+        }
+    }
+
+    // Safe 무작위 배치 실패 시 — 모든 호스트·방향을 바깥쪽 우선으로 훑으며 복도를 늘려 재시도
+    private static bool AttachSafeFallback(RoomData safe, List<RoomData> allRooms)
+    {
+        var hosts = allRooms.FindAll(r => r.type == RoomType.Normal && r.floorCells != null && r.floorCells.Count > 0);
+        if (hosts.Count == 0)
+            return false;
+
+        var obstacles = allRooms.FindAll(r => r.floorCells != null && r.floorCells.Count > 0);
+        Vector2 centroid = Centroid(obstacles);
+        int bw = safe.bounds.width;
+        int bh = safe.bounds.height;
+
+        for (int gap = SafeGap; gap <= SafeGap + SafeFallbackExtraGap; gap++)
+        {
+            foreach (var host in hosts)
+            {
+                foreach (var dir in OrderDirs(host.bounds, centroid, true, null))
+                {
+                    var rect = PlaceBeside(host.bounds, bw, bh, dir, gap);
+                    if (Overlaps(rect, obstacles, BranchClearance))
+                        continue;
+
+                    if (CorridorBlocked(host, rect, dir, obstacles))
+                        continue;
+
+                    safe.bounds = rect;
+                    safe.floorCells = CellsInRect(rect);
+                    ConnectStraightTunnel(host, safe, dir, allRooms);
+                    Debug.LogWarning($"[BuilderUtils] Safe 폴백 배치 gap={gap}");
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 호스트↔브랜치 사이 복도 구간이 다른 방/복도에 붙는지
+    private static bool CorridorBlocked(RoomData host, RectInt branch, Vector2Int dir, List<RoomData> obstacles)
+    {
+        RectInt strip;
+        if (dir == Vector2Int.right || dir == Vector2Int.left)
+        {
+            int loY = Mathf.Max(host.bounds.yMin, branch.yMin);
+            int hiY = Mathf.Min(host.bounds.yMax, branch.yMax);
+            int xMin = dir == Vector2Int.right ? host.bounds.xMax : branch.xMax;
+            int xMax = dir == Vector2Int.right ? branch.xMin : host.bounds.xMin;
+            strip = new RectInt(xMin, loY, xMax - xMin, hiY - loY);
+        }
+        else
+        {
+            int loX = Mathf.Max(host.bounds.xMin, branch.xMin);
+            int hiX = Mathf.Min(host.bounds.xMax, branch.xMax);
+            int yMin = dir == Vector2Int.up ? host.bounds.yMax : branch.yMax;
+            int yMax = dir == Vector2Int.up ? branch.yMin : host.bounds.yMin;
+            strip = new RectInt(loX, yMin, hiX - loX, yMax - yMin);
+        }
+
+        var others = obstacles.FindAll(r => r != host);
+        return Overlaps(strip, others, 1);
     }
 
     public static void ConnectStraightTunnel(RoomData host, RoomData branch, Vector2Int dir, List<RoomData> allRooms)

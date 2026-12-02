@@ -11,13 +11,10 @@ public class StartingItemGranter : MonoBehaviour
     [Tooltip("인벤토리. 비우면 자동 탐색")]
     [SerializeField] private InventoryController inventory;
 
-    // 이번 런에서 이미 지급했는지
-    private static bool _granted;
-
+    // 씬 로드(새 런)마다 시작 층에서 1회 지급. 이어하기는 RunRestorer가 인벤토리를 덮어씀
     private void Start()
     {
-        // 시작 층에서만 1회 지급
-        if (_granted || RunState.Instance == null || RunState.Instance.CurrentDepth != 1)
+        if (RunState.Instance == null || RunState.Instance.CurrentDepth != 1)
             return;
 
         if (inventory == null)
@@ -33,13 +30,5 @@ public class StartingItemGranter : MonoBehaviour
 
             inventory.TryAddItem(item.CreateInstance());
         }
-
-        _granted = true;
-    }
-
-    // 런 재시작 시 재지급 허용
-    public static void ResetForNewRun()
-    {
-        _granted = false;
     }
 }

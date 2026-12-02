@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 /// <summary>
 /// 맵 생성 실험용
@@ -33,10 +35,111 @@ public class MapGenerationTester : MonoBehaviour
         if (!ValidateRefs())
             return;
 
-        var hash1 = HashRooms(generator.Generate(runSeed, depth, builder, painter));
-        var hash2 = HashRooms(generator.Generate(runSeed, depth, builder, painter));
-        bool ok = hash1 == hash2;
-        Debug.Log($"[Determinism seed={runSeed} depth={depth}] {(ok ? "PASS" : "FAIL")}  hash1={hash1}  hash2={hash2}");
+        // 플레이 모드는 Destroy 지연 때문에 프레임 대기 필요
+        if (Application.isPlaying)
+        {
+            StartCoroutine(DeterminismRoutine());
+        }
+        else
+        {
+            var it = DeterminismRoutine();
+            while (it.MoveNext())
+            {
+            }
+        }
+    }
+
+    // A → 다른 시드 → A 순으로 생성해 층 간 상태 누수까지 검사
+    private IEnumerator DeterminismRoutine()
+    {
+        var roomsA = generator.Generate(runSeed, depth, builder, painter);
+        yield return null;
+        var first = SnapshotFloor(roomsA);
+
+        generator.Generate(unchecked(runSeed + 1), depth, builder, painter);
+        yield return null;
+
+        var roomsB = generator.Generate(runSeed, depth, builder, painter);
+        yield return null;
+        var second = SnapshotFloor(roomsB);
+
+        int diff = FirstDiff(first, second);
+        if (diff < 0)
+        {
+            Debug.Log($"[Determinism seed={runSeed} depth={depth}] PASS  항목 {first.Count}개 일치");
+            yield break;
+        }
+
+        string a = diff < first.Count ? first[diff] : "<없음>";
+        string b = diff < second.Count ? second[diff] : "<없음>";
+        Debug.LogError($"[Determinism seed={runSeed} depth={depth}] FAIL  항목 {first.Count} vs {second.Count}\n  1차: {a}\n  2차: {b}");
+    }
+
+    // 방·타일·스폰 오브젝트 스냅샷 (정렬됨)
+    private List<string> SnapshotFloor(List<RoomData> rooms)
+    {
+        var lines = new List<string>();
+        if (rooms != null)
+        {
+            foreach (var r in rooms)
+                lines.Add($"room {r.type} {r.bounds} cells={r.floorCells?.Count ?? 0} dist={r.distanceFromSafe} sp={r.specialKind} se={r.secretKind}");
+        }
+
+        var tm = generator.Tilemaps;
+        if (tm != null)
+        {
+            AddTiles(lines, "floor", tm.floor);
+            AddTiles(lines, "wall", tm.wall);
+            AddTiles(lines, "hazard", tm.hazard);
+        }
+
+        AddObjects<EnemyBase>(lines, e => e.Data != null ? e.Data.name : "");
+        AddObjects<ItemPickup>(lines, p => p.item != null && p.item.data != null ? p.item.data.name : "");
+        AddObjects<GoldPickup>(lines, null);
+        AddObjects<GridChest>(lines, null);
+        AddObjects<KeyPickup>(lines, null);
+        AddObjects<GridDoor>(lines, d => d.Kind.ToString());
+        AddObjects<GridExit>(lines, null);
+
+        lines.Sort(System.StringComparer.Ordinal);
+        return lines;
+    }
+
+    private static void AddTiles(List<string> lines, string label, Tilemap map)
+    {
+        if (map == null)
+            return;
+
+        foreach (var pos in map.cellBounds.allPositionsWithin)
+        {
+            var tile = map.GetTile(pos);
+            if (tile != null)
+                lines.Add($"{label} {pos.x},{pos.y} {tile.name}");
+        }
+    }
+
+    private static void AddObjects<T>(List<string> lines, System.Func<T, string> detail) where T : MonoBehaviour
+    {
+        foreach (var o in FindObjectsByType<T>(FindObjectsSortMode.None))
+        {
+            if (o == null)
+                continue;
+
+            var p = o.transform.position;
+            string extra = detail != null ? detail(o) : "";
+            lines.Add($"{typeof(T).Name} {p.x:F2},{p.y:F2} {extra}");
+        }
+    }
+
+    private static int FirstDiff(List<string> a, List<string> b)
+    {
+        int n = Mathf.Min(a.Count, b.Count);
+        for (int i = 0; i < n; i++)
+        {
+            if (a[i] != b[i])
+                return i;
+        }
+        return a.Count == b.Count ? -1 : n;
     }
 
     [ContextMenu("3) 100 시드 연결성 테스트")]
@@ -88,21 +191,4 @@ public class MapGenerationTester : MonoBehaviour
         Debug.Log(sb.ToString());
     }
 
-    /// <summary>방 리스트 결정론 검증용 해시 — type/bounds/floorCells.Count/distance.</summary>
-    private static string HashRooms(List<RoomData> rooms)
-    {
-        if (rooms == null) return "<null>";
-        unchecked
-        {
-            int h = 17;
-            foreach (var r in rooms)
-            {
-                h = h * 31 + (int)r.type;
-                h = h * 31 + r.bounds.GetHashCode();
-                h = h * 31 + (r.floorCells?.Count ?? 0);
-                h = h * 31 + r.distanceFromSafe;
-            }
-            return h.ToString("X8");
-        }
-    }
 }
