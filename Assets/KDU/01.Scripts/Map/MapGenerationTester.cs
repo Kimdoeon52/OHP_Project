@@ -147,18 +147,50 @@ public class MapGenerationTester : MonoBehaviour
     {
         if (!ValidateRefs()) return;
         int passed = 0;
+        int secretCount = 0;
         var failedSeeds = new List<int>();
+        var exposedSeeds = new List<int>();
         for (int i = 0; i < stressTestCount; i++)
         {
             int seed = unchecked(runSeed + i * 7919);
             var rooms = generator.Generate(seed, depth, builder, painter);
             if (rooms != null && MapGraph.IsConnected(rooms)) passed++;
             else failedSeeds.Add(seed);
+
+            if (rooms != null && rooms.Exists(r => r.type == RoomType.Secret))
+                secretCount++;
+
+            if (CountExposedSecretGates() > 0)
+                exposedSeeds.Add(seed);
         }
         if (failedSeeds.Count == 0)
             Debug.Log($"[Stress] {passed}/{stressTestCount} PASS — 모두 entrance↔exit 연결됨");
         else
             Debug.LogError($"[Stress] {passed}/{stressTestCount} pass, 실패 시드: {string.Join(", ", failedSeeds)}");
+
+        if (exposedSeeds.Count == 0)
+            Debug.Log($"[Stress] 시크릿 방 {secretCount}/{stressTestCount}층 — 봉인 노출 0건");
+        else
+            Debug.LogError($"[Stress] 시크릿 봉인 노출 {exposedSeeds.Count}건, 시드: {string.Join(", ", exposedSeeds)}");
+    }
+
+    // 벽에 묻히지 않은 시크릿 봉인 칸 수 (통로 수직 양옆이 벽이어야 함)
+    private int CountExposedSecretGates()
+    {
+        var wall = generator.Tilemaps != null ? generator.Tilemaps.wall : null;
+        if (wall == null)
+            return 0;
+
+        var gates = generator.SecretGatewayCells;
+        int bad = 0;
+        foreach (var g in gates)
+        {
+            bool horizontal = gates.Contains(g + Vector2Int.left) || gates.Contains(g + Vector2Int.right);
+            Vector2Int side = horizontal ? Vector2Int.up : Vector2Int.right;
+            if (!wall.HasTile(new Vector3Int(g.x + side.x, g.y + side.y, 0)) || !wall.HasTile(new Vector3Int(g.x - side.x, g.y - side.y, 0)))
+                bad++;
+        }
+        return bad;
     }
 
     private bool ValidateRefs()

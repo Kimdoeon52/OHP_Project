@@ -19,7 +19,7 @@ public class VisionSystem : Singleton<VisionSystem>
     private Vector2Int _lastPlayerPos;
     private CancellationTokenSource _torchCts;
 
-    private int VisionRadius
+    public int VisionRadius
     {
         get
         {
@@ -30,8 +30,15 @@ public class VisionSystem : Singleton<VisionSystem>
             int traitBonus = traitController != null ? traitController.GetVisionBonus() : 0;
             // 시야 제한 챌린지 — 반경 감소
             int challengeDelta = config != null && ChallengeState.Has(ChallengeType.VisionLimit) ? config.visionLimitDelta : 0;
-            return Mathf.Max(1, baseRadius + VisionRadiusDelta + traitBonus + challengeDelta);
+            int minRadius = config != null ? config.minVisionRadius : 2;
+            return Mathf.Max(minRadius, baseRadius + VisionRadiusDelta + traitBonus + challengeDelta);
         }
+    }
+
+    // 탐색 범위는 현재 시야보다 1칸 작게 제한
+    public int ClampSearchRadius(int radius)
+    {
+        return Mathf.Max(0, Mathf.Min(radius, VisionRadius - 1));
     }
 
     protected override void Awake()

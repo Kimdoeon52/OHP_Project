@@ -169,6 +169,7 @@ public static class BuilderUtils
         bool outward = branch.type == RoomType.Secret;
         int gap = BranchGap(branch.type);
         Vector2 centroid = Centroid(obstacles);
+        var floor = CollectFloor(obstacles);
         int bw = branch.bounds.width;
         int bh = branch.bounds.height;
 
@@ -179,6 +180,9 @@ public static class BuilderUtils
             {
                 var rect = PlaceBeside(host.bounds, bw, bh, dir, gap);
                 if (Overlaps(rect, obstacles, BranchClearance))
+                    continue;
+
+                if (CorridorTouches(host, rect, dir, floor))
                     continue;
 
                 branch.bounds = rect;
@@ -212,6 +216,7 @@ public static class BuilderUtils
 
         var obstacles = allRooms.FindAll(r => r.floorCells != null && r.floorCells.Count > 0);
         Vector2 centroid = Centroid(obstacles);
+        var floor = CollectFloor(obstacles);
         int bw = safe.bounds.width;
         int bh = safe.bounds.height;
 
@@ -225,7 +230,7 @@ public static class BuilderUtils
                     if (Overlaps(rect, obstacles, BranchClearance))
                         continue;
 
-                    if (CorridorBlocked(host, rect, dir, obstacles))
+                    if (CorridorTouches(host, rect, dir, floor))
                         continue;
 
                     safe.bounds = rect;
@@ -239,60 +244,79 @@ public static class BuilderUtils
         return false;
     }
 
-    // 호스트↔브랜치 사이 복도 구간이 다른 방/복도에 붙는지
-    private static bool CorridorBlocked(RoomData host, RectInt branch, Vector2Int dir, List<RoomData> obstacles)
+    // 바닥 셀 전체 집합
+    private static HashSet<Vector2Int> CollectFloor(List<RoomData> rooms)
     {
-        RectInt strip;
+        var set = new HashSet<Vector2Int>();
+        foreach (var r in rooms)
+        {
+            if (r.floorCells == null)
+                continue;
+
+            foreach (var c in r.floorCells)
+                set.Add(c);
+        }
+        return set;
+    }
+
+    // 복도 칸 또는 그 8방향 이웃이 호스트 외 다른 바닥에 닿는지
+    private static bool CorridorTouches(RoomData host, RectInt branch, Vector2Int dir, HashSet<Vector2Int> floor)
+    {
+        var path = StraightCorridor(host.bounds, branch, dir, out _, out _);
+        foreach (var c in path)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var n = new Vector2Int(c.x + dx, c.y + dy);
+                    if (host.bounds.Contains(n))
+                        continue;
+
+                    if (floor.Contains(n))
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 호스트↔브랜치 직선 복도 셀 (양끝 문 포함)
+    private static List<Vector2Int> StraightCorridor(RectInt host, RectInt branch, Vector2Int dir, out Vector2Int doorHost, out Vector2Int doorBranch)
+    {
+        var path = new List<Vector2Int>();
         if (dir == Vector2Int.right || dir == Vector2Int.left)
         {
-            int loY = Mathf.Max(host.bounds.yMin, branch.yMin);
-            int hiY = Mathf.Min(host.bounds.yMax, branch.yMax);
-            int xMin = dir == Vector2Int.right ? host.bounds.xMax : branch.xMax;
-            int xMax = dir == Vector2Int.right ? branch.xMin : host.bounds.xMin;
-            strip = new RectInt(xMin, loY, xMax - xMin, hiY - loY);
+            int loY = Mathf.Max(host.yMin, branch.yMin);
+            int hiY = Mathf.Min(host.yMax, branch.yMax); // exclusive
+            int cy = Mathf.Clamp((loY + hiY - 1) / 2, loY, hiY - 1);
+            int hostX = dir == Vector2Int.right ? host.xMax : host.xMin - 1;
+            int branchX = dir == Vector2Int.right ? branch.xMin - 1 : branch.xMax;
+            doorHost = new Vector2Int(hostX, cy);
+            doorBranch = new Vector2Int(branchX, cy);
+            int lo = Mathf.Min(hostX, branchX), hi = Mathf.Max(hostX, branchX);
+            for (int x = lo; x <= hi; x++)
+                path.Add(new Vector2Int(x, cy));
         }
-        else
+        else // up / down
         {
-            int loX = Mathf.Max(host.bounds.xMin, branch.xMin);
-            int hiX = Mathf.Min(host.bounds.xMax, branch.xMax);
-            int yMin = dir == Vector2Int.up ? host.bounds.yMax : branch.yMax;
-            int yMax = dir == Vector2Int.up ? branch.yMin : host.bounds.yMin;
-            strip = new RectInt(loX, yMin, hiX - loX, yMax - yMin);
+            int loX = Mathf.Max(host.xMin, branch.xMin);
+            int hiX = Mathf.Min(host.xMax, branch.xMax); // exclusive
+            int cx = Mathf.Clamp((loX + hiX - 1) / 2, loX, hiX - 1);
+            int hostY = dir == Vector2Int.up ? host.yMax : host.yMin - 1;
+            int branchY = dir == Vector2Int.up ? branch.yMin - 1 : branch.yMax;
+            doorHost = new Vector2Int(cx, hostY);
+            doorBranch = new Vector2Int(cx, branchY);
+            int lo = Mathf.Min(hostY, branchY), hi = Mathf.Max(hostY, branchY);
+            for (int y = lo; y <= hi; y++)
+                path.Add(new Vector2Int(cx, y));
         }
-
-        var others = obstacles.FindAll(r => r != host);
-        return Overlaps(strip, others, 1);
+        return path;
     }
 
     public static void ConnectStraightTunnel(RoomData host, RoomData branch, Vector2Int dir, List<RoomData> allRooms)
     {
-        var path = new List<Vector2Int>();
-        Vector2Int doorHost, doorBranch;
-
-        if (dir == Vector2Int.right || dir == Vector2Int.left)
-        {
-            int loY = Mathf.Max(host.bounds.yMin, branch.bounds.yMin);
-            int hiY = Mathf.Min(host.bounds.yMax, branch.bounds.yMax); // exclusive
-            int cy = Mathf.Clamp((loY + hiY - 1) / 2, loY, hiY - 1);
-            int hostX = dir == Vector2Int.right ? host.bounds.xMax : host.bounds.xMin - 1;
-            int branchX = dir == Vector2Int.right ? branch.bounds.xMin - 1 : branch.bounds.xMax;
-            doorHost = new Vector2Int(hostX, cy);
-            doorBranch = new Vector2Int(branchX, cy);
-            int lo = Mathf.Min(hostX, branchX), hi = Mathf.Max(hostX, branchX);
-            for (int x = lo; x <= hi; x++) path.Add(new Vector2Int(x, cy));
-        }
-        else // up / down
-        {
-            int loX = Mathf.Max(host.bounds.xMin, branch.bounds.xMin);
-            int hiX = Mathf.Min(host.bounds.xMax, branch.bounds.xMax); // exclusive
-            int cx = Mathf.Clamp((loX + hiX - 1) / 2, loX, hiX - 1);
-            int hostY = dir == Vector2Int.up ? host.bounds.yMax : host.bounds.yMin - 1;
-            int branchY = dir == Vector2Int.up ? branch.bounds.yMin - 1 : branch.bounds.yMax;
-            doorHost = new Vector2Int(cx, hostY);
-            doorBranch = new Vector2Int(cx, branchY);
-            int lo = Mathf.Min(hostY, branchY), hi = Mathf.Max(hostY, branchY);
-            for (int y = lo; y <= hi; y++) path.Add(new Vector2Int(cx, y));
-        }
+        var path = StraightCorridor(host.bounds, branch.bounds, dir, out var doorHost, out var doorBranch);
 
         var tunnel = new RoomData
         {

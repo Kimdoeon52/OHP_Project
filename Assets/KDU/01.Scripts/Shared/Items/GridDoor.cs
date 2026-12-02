@@ -266,7 +266,8 @@ public class GridDoor : MonoBehaviour
 
         int cheb = Mathf.Max(Mathf.Abs(_player.GridPosition.x - GridPosition.x),
                              Mathf.Abs(_player.GridPosition.y - GridPosition.y));
-        if (cheb > passiveDiscoveryRange) 
+        int range = VisionSystem.Instance != null ? VisionSystem.Instance.ClampSearchRadius(passiveDiscoveryRange) : passiveDiscoveryRange;
+        if (cheb > range)
         { 
             _secretRollTimer = 0f; 
             return; 

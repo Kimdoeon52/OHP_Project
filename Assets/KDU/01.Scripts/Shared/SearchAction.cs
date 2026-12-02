@@ -24,6 +24,7 @@ public class SearchAction : MonoBehaviour
         if (!KeyBindingManager.GetGameplayKeyDown(KeyBindingAction.Search))
             return;
 
-        GameEvents.OnSearchPerformed?.Invoke(player.GridPosition, searchRadius);
+        int radius = VisionSystem.Instance != null ? VisionSystem.Instance.ClampSearchRadius(searchRadius) : searchRadius;
+        GameEvents.OnSearchPerformed?.Invoke(player.GridPosition, radius);
     }
 }

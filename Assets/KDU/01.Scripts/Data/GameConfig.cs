@@ -20,6 +20,8 @@ public class GameConfig : ScriptableObject
 
     [Header("시야")]
     public int visionRadius = 5;
+    [Tooltip("최소 시야 반경")]
+    [Min(1)] public int minVisionRadius = 2;
 
     [Header("챌린지 — 시야 제한")]
     [Tooltip("시야 반경 가감")]
