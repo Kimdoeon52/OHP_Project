@@ -11,6 +11,8 @@ namespace PrototypeRT
     {
         private const string InputBlockSource = "UIManager.Window";
 
+        private bool _isPlayerDead;
+
         public enum MainTab
         {
             Inventory,
@@ -461,18 +463,31 @@ namespace PrototypeRT
         {
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnTimeUp += HandlePlayerDied;
+            DialogManager.OnBossIntroStateChanged += HandleBossIntroStateChanged;
+            HandleBossIntroStateChanged(DialogManager.IsBossIntroActive);
         }
 
         private void OnDisable()
         {
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnTimeUp -= HandlePlayerDied;
+            DialogManager.OnBossIntroStateChanged -= HandleBossIntroStateChanged;
             KeyBindingManager.SetUiInputBlock(InputBlockSource, false);
+        }
+
+        // 보스 컷씬 중에는 메인 화면의 톱니바퀴(설정) 버튼을 비활성화합니다.
+        // 사망 후에는 컷씬이 끝나도 다시 켜지지 않도록 _isPlayerDead를 확인합니다.
+        private void HandleBossIntroStateChanged(bool isPlaying)
+        {
+            if (mainToSystemButton == null) return;
+            mainToSystemButton.interactable = !isPlaying && !_isPlayerDead;
         }
 
         // 게임오버(사망/타임아웃) 시 인벤토리/시스템/확인창을 모두 닫습니다.
         private void HandlePlayerDied()
         {
+            _isPlayerDead = true;
+
             if (windowRoot != null)
                 windowRoot.SetActive(false);
 

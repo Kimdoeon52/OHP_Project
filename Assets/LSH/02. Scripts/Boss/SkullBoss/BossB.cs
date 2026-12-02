@@ -49,7 +49,7 @@ public class BossB : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
     [SerializeField] private int attack1Width = 1;    // 패턴1 휘두르기 폭(중심선 양옆 칸 수, 0=일자)
 
     [Header("보스 크기")]
-    [SerializeField] private Vector2Int bossSize = new Vector2Int(1, 1); // 보스가 차지하는 크기 (1,1)
+    [SerializeField] private Vector2Int bossSize = new Vector2Int(1, 2); // 보스 피격 크기 (가로 1 x 세로 2)
 
     private Vector2Int gridPos;
     private readonly Dictionary<AudioEventId, float> _nextBurstSfxTimeByEvent = new Dictionary<AudioEventId, float>();
@@ -69,13 +69,16 @@ public class BossB : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
             if (IsDead)
                 yield break;
 
+            // gridPos = 발이 놓인 맨 아래 칸. 거기서 위로 bossSize.y칸까지가 피격 판정 (기본 1x2)
             for (int x = 0; x < bossSize.x; x++)
             for (int y = 0; y < bossSize.y; y++)
-                yield return gridPos + new Vector2Int(x, y + 1);
+                yield return gridPos + new Vector2Int(x, y);
         }
     }
 
-    private Vector3 BossPivotOffset => new Vector3((bossSize.x - 1) * 0.5f, (bossSize.y - 1) * 0.5f, 0f);
+    // 스프라이트 피벗이 '발 밑 가운데'에 있으므로, 맨 아래 칸(gridPos) 중심에서 반 칸 내려 발을 칸 바닥에 맞춘다.
+    // 가로는 bossSize.x 칸의 가운데로 맞춘다. → 그림이 피격 칸(1x2) 정중앙에 그려짐.
+    private Vector3 BossPivotOffset => new Vector3((bossSize.x - 1) * 0.5f, -0.5f, 0f);
 
 
 
@@ -264,11 +267,12 @@ public class BossB : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
         PlayBossBSfx(AudioEventId.BossB_Teleport);
         await UniTask.Delay(GetScaledDelay(disappearMs), cancellationToken: cancelToken.Token);
 
+        // centerCell은 보스의 맨 아래 칸(gridPos). 보스 몸 전체(bossSize)가 전장 중앙에 오도록 크기만큼 보정한다.
         Vector2Int centerCell = gridPos;
         if (hasMapBounds)
         {
-            int centerX = mapBounds.xMin + mapBounds.width / 2;
-            int centerY = mapBounds.yMin + mapBounds.height / 2;
+            int centerX = mapBounds.xMin + (mapBounds.width - bossSize.x) / 2;
+            int centerY = mapBounds.yMin + (mapBounds.height - bossSize.y) / 2;
             centerCell = new Vector2Int(centerX, centerY);
         }
         else if (GridSystem.Instance != null)
@@ -285,7 +289,8 @@ public class BossB : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
             }
             if (any)
             {
-                centerCell = new Vector2Int((minX + maxX) / 2, (minY + maxY) / 2);
+                centerCell = new Vector2Int(minX + (maxX - minX + 1 - bossSize.x) / 2,
+                                            minY + (maxY - minY + 1 - bossSize.y) / 2);
             }
         }
 

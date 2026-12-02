@@ -11,8 +11,11 @@ using System.Threading;
 /// </summary>
 public class LastBoss : BossBase
 {
-    [Header("하데스 손 리스트 (인스펙터 할당 필수, 총 4개)")]
+    [Header("하데스 손 리스트 (인스펙터 할당 필수)")]
     [SerializeField] private List<LastBossHand> hands = new List<LastBossHand>();
+
+    [Tooltip("전투 시작 시 손 개수. 리스트가 이보다 적으면 기존 손을 복제해서 채운다 (왼손/오른손 프리팹 번갈아 복제).")]
+    [SerializeField, Min(1)] private int targetHandCount = 6;
 
     [Header("각 손의 최대 체력")]
     [SerializeField] private int handMaxHp = 100;
@@ -63,6 +66,8 @@ public class LastBoss : BossBase
         {
             Debug.LogError("<color=red>[하데스]</color> hands 리스트가 인스펙터에 할당되지 않았으며 자동 감지에도 실패했습니다!");
         }
+
+        FillHandsToTargetCount();
 
         // 안전장치: 공유 손 HP 바 참조 유실 시 자동 복구 (비활성화된 오브젝트 포함)
         if (sharedHandHpBar == null)
@@ -123,6 +128,26 @@ public class LastBoss : BossBase
             }
             hpBar.UpdateBar();
         }
+    }
+
+    // 손 개수가 targetHandCount보다 적으면 기존 손을 복제해 채운다.
+    // InitHand 전에 호출하므로 복제본도 원본과 똑같이 초기 상태에서 시작하고, 배치/방향은 아래 루프가 정한다.
+    private void FillHandsToTargetCount()
+    {
+        hands.RemoveAll(h => h == null);
+        int originalCount = hands.Count;
+        if (originalCount == 0) return;
+
+        for (int i = originalCount; i < targetHandCount; i++)
+        {
+            LastBossHand source = hands[i % originalCount];
+            LastBossHand clone = Instantiate(source, source.transform.parent);
+            clone.name = $"{source.name}_Extra{i - originalCount + 1}";
+            hands.Add(clone);
+        }
+
+        if (hands.Count > originalCount)
+            Debug.Log($"<color=red>[하데스]</color> 손 {originalCount}개 → {hands.Count}개로 복제 생성");
     }
 
     private List<Vector2Int> GeneratePerimeterPath()

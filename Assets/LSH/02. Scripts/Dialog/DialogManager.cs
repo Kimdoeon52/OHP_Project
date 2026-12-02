@@ -42,6 +42,10 @@ public class DialogManager : MonoBehaviour
 
     public System.Action OnDialogComplete;
 
+    // 보스 인트로 컷씬 진행 여부 (대화 시작 ~ 연출 종료까지 true)
+    public static bool IsBossIntroActive { get; private set; }
+    public static event System.Action<bool> OnBossIntroStateChanged;
+
     public void ShowDialog()
     {
         dialogBackground.gameObject.SetActive(true);
@@ -412,5 +416,10 @@ public class DialogManager : MonoBehaviour
     private void SetBossIntroInputBlock(bool active)
     {
         PrototypeRT.KeyBindingManager.SetUiInputBlock(InputBlockSource, active);
+
+        // 상태가 실제로 바뀔 때만 알림 (UIManager가 톱니바퀴 버튼 활성/비활성에 사용)
+        if (IsBossIntroActive == active) return;
+        IsBossIntroActive = active;
+        OnBossIntroStateChanged?.Invoke(active);
     }
 }

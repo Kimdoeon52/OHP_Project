@@ -851,11 +851,7 @@ public class LastBossHand : BossBase, IMultiCellGridEntity, IDamageable
     {
         isDying = true;
         ClearAllWarnings();
-
-        if (TurnManager.Instance != null)
-        {
-            TurnManager.Instance.Unregister(this);
-        }
+        DisableHitDetection(); // TurnManager 해제 + 콜라이더 비활성화 (사망 연출 중 피격 방지)
 
         if (_ownerBoss != null)
         {

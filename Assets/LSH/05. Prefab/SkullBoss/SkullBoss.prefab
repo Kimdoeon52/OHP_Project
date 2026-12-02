@@ -109,7 +109,7 @@ MonoBehaviour:
   stepDelayMs: 0
   bossLevel: 0
   actionCases: []
-  patternDelay: 2
+  patternDelaySeconds: 1.5
   phase2TimeThreshold: 60
   phase2DelayMultiplier: 0.3
   bossFightTimeLimit: 120
@@ -119,7 +119,7 @@ MonoBehaviour:
   attackFloorTilemap: {fileID: 0}
   attack1Effect: {fileID: 3591762288387914882, guid: e4ec0dbb884146045ad1e26fe26a34e8, type: 3}
   attack2Effect: {fileID: 955327466556852548, guid: dd86d967b6477bc488973b7f1da71cdc, type: 3}
-  shockwaveMaxRadius: 3
+  shockwaveMaxRadius: 5
   shockwaveStepMs: 600
   shockwaveDamage: 1
   shockwaveEffectLifetimeSec: 0.7
@@ -140,10 +140,10 @@ MonoBehaviour:
   phase2Attack1EffectScale: 1.5
   phase2CrystalRadius: 1
   phase2CrystalScale: 3
-  attack1Damage: 1
+  attack1Damage: 15
   attack1Range: 3
   attack1Width: 1
-  bossSize: {x: 1, y: -1}
+  bossSize: {x: 1, y: 2}
 --- !u!114 &5955256098452439118
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -157,8 +157,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   crystalPrefab: {fileID: 8334909061003502288, guid: c79e4e8860897cc4c820038cae8168f6, type: 3}
-  rainTickMs: 2000
-  rainCellsPerTick: 2
+  rainTickMs: 800
+  rainCellsPerTick: 4
   crystalWarnMs: 1000
   crystalDamage: 5
   crystalTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}

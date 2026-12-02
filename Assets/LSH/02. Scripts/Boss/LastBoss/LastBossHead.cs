@@ -25,6 +25,22 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
     [SerializeField] private int meteorDamage = 30;
     [SerializeField] private GameObject meteorPrefab; // Optional meteor visual effect
 
+    [Header("지속 용암 비 (손 하나 파괴 후)")]
+    [Tooltip("한 번에 떨어지는 용암 개수")]
+    [SerializeField, Min(1)] private int meteorsPerWave = 2;
+    [Tooltip("용암 묶음 사이 간격(ms)")]
+    [SerializeField, Min(100)] private int meteorWaveIntervalMs = 1000;
+    [Tooltip("같은 묶음 안에서 각 용암 사이 시차(ms) — 동시에 떨어지지 않고 살짝 엇갈리게")]
+    [SerializeField, Min(0)] private int meteorStaggerMs = 150;
+
+    [Header("용암 장판 (낙하 자리에 남는 hazard)")]
+    [SerializeField] private float lavaPoolDuration = 7f;     // 장판 유지 시간(초)
+    [SerializeField] private int lavaPoolTickDamage = 3;      // 장판 위 틱당 데미지
+    [SerializeField] private float lavaPoolTickInterval = 0.5f; // 틱 간격(초)
+    [SerializeField] private int lavaPoolSlowSeconds = 2;     // 밟을 때 거는 둔화 시간(초)
+    [Tooltip("동시에 남아 있을 수 있는 장판 최대 개수. 가득 차면 새 용암은 장판 없이 낙하 피해만 준다 (전장이 전부 막히는 것 방지)")]
+    [SerializeField, Min(1)] private int maxActiveLavaPools = 8;
+
     private int _minX;
     private int _maxX;
     private int _topY;
@@ -78,8 +94,11 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
             hpBar.Init(this);
         }
 
+        // 사망 연출 중에는 피격 플래시도 띄우지 않는다
+        if (isDying) return;
+
         BossTakeDamage(amount);
-        PlayHitEffect();
+        if (!isDying) PlayHitEffect();
     }
 
     public virtual void Heal(int amount)
@@ -619,10 +638,16 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
 
             while (!isDying && !cancelToken.IsCancellationRequested)
             {
-                DropSingleMeteorRandom().Forget();
+                // 한 묶음에 meteorsPerWave개, 살짝 시차를 두고 낙하
+                for (int i = 0; i < meteorsPerWave; i++)
+                {
+                    if (isDying || cancelToken.IsCancellationRequested) break;
+                    DropSingleMeteorRandom().Forget();
+                    if (meteorStaggerMs > 0 && i < meteorsPerWave - 1)
+                        await UniTask.Delay(meteorStaggerMs, cancellationToken: cancelToken.Token);
+                }
 
-                // 1초당 1개씩 지속적으로 낙하
-                await UniTask.Delay(1000, cancellationToken: cancelToken.Token);
+                await UniTask.Delay(meteorWaveIntervalMs, cancellationToken: cancelToken.Token);
             }
         }
         catch (System.OperationCanceledException)
@@ -714,10 +739,13 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
                 // 바닥 안착 후 크기를 1.5배로 서서히(0.3초) 확대 (최종 4.5배)
                 effect.transform.DOScale(startScale * 1.5f, 0.3f).SetEase(Ease.OutQuad);
 
-                // 4. 경고 타일 및 이펙트 소멸 정리
+                // 4. 경고 타일 정리
                 ClearWarning(targetCells);
                 warningCleared = true;
-                Destroy(effect, 0.5f); // 부풀고 0.5초 뒤 회수
+
+                // 5. 떨어진 자리에 용암 장판을 남김 (둔화 + 지속 데미지). 장판 수 상한이면 기존처럼 바로 회수.
+                if (!TrySpawnLavaPool(effect, targetCells))
+                    Destroy(effect, 0.5f);
             }
             else
             {
@@ -755,22 +783,53 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
         }
     }
 
+    // 낙하 이펙트(Lava.prefab)를 그 자리의 용암 장판으로 전환. 장판 상한이면 false.
+    private bool TrySpawnLavaPool(GameObject effect, List<Vector2Int> impactCells)
+    {
+        if (effect == null || lavaPoolDuration <= 0f) return false;
+        if (Lava.ActiveCount >= maxActiveLavaPools) return false;
+
+        // 장판은 실제로 밟을 수 있는 전장 칸만 덮는다 (벽/전장 밖 제외)
+        var poolCells = new List<Vector2Int>();
+        foreach (var c in impactCells)
+        {
+            if (IsInAttackFloor(c)) poolCells.Add(c);
+        }
+        if (poolCells.Count == 0) return false;
+
+        Lava lava = effect.GetComponent<Lava>();
+        if (lava == null) lava = effect.AddComponent<Lava>();
+        lava.Init(poolCells, lavaPoolTickDamage, lavaPoolDuration, lavaPoolTickInterval, lavaPoolSlowSeconds);
+        return true;
+    }
+
     private Vector2Int GetRandomAttackFloorCell()
     {
         if (!hasMapBounds) CacheMapBounds();
 
-        // 맵 범위 내에서 무작위 좌표를 찾되, 최대 30번까지 시도하여 AttackFloor 타일 위에 위치하는지 체크
+        // 맵 범위 내에서 무작위 좌표를 찾되, 최대 30번까지 시도하여 AttackFloor 타일 위에 위치하는지 체크.
+        // 앞쪽 시도에서는 이미 용암 장판이 있는 칸을 피해서 장판이 한곳에 겹겹이 쌓이지 않게 한다.
+        Vector2Int fallback = default;
+        bool hasFallback = false;
         for (int i = 0; i < 30; i++)
         {
             int rx = Random.Range(mapBounds.xMin, mapBounds.xMax);
             int ry = Random.Range(mapBounds.yMin, mapBounds.yMax);
             Vector2Int cell = new Vector2Int(rx, ry);
 
-            if (IsInAttackFloor(cell))
-            {
+            if (!IsInAttackFloor(cell)) continue;
+
+            if (!Lava.IsLavaCell(cell))
                 return cell;
+
+            if (!hasFallback)
+            {
+                fallback = cell;
+                hasFallback = true;
             }
         }
+
+        if (hasFallback) return fallback;
 
         // 실패 시 플레이어의 현재 위치 반환
         return player != null ? player.GridPosition : _gridPos;

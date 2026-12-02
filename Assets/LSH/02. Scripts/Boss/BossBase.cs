@@ -49,7 +49,12 @@ public class BossBase : EnemyNormalBASE
     [SerializeField] protected List<ActionCases> actionCases = new List<ActionCases>();
 
     [Header("보스 패턴 딜레이 (초)")]
-    [SerializeField] protected int patternDelay; //보스 패턴 행동 사이의 딜레이 시간
+    [Tooltip("보스 패턴 행동 사이의 딜레이(초). 소수 입력 가능 (예: 1.5)")]
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("patternDelay"), Min(0f)]
+    protected float patternDelaySeconds;
+
+    // 런타임에서 실제로 쓰는 딜레이(ms). OnEnable마다 patternDelaySeconds로부터 다시 계산된다.
+    protected int patternDelay;
 
     [Header("페이즈 전환 설정")]
     [SerializeField, Range(0.05f, 1f)] protected float phase2DelayMultiplier = 0.3f; //Phase 2 진입 시 patternDelay에 곱하는 배율
@@ -101,7 +106,6 @@ public class BossBase : EnemyNormalBASE
     public RectInt MapBounds => mapBounds;
     public bool HasMapBounds => hasMapBounds;
 
-    private bool _patternDelayConverted; // patternDelay 초→ms 변환이 한 번만 일어나도록 가드
 
     protected virtual void OnEnable()
     {
@@ -147,12 +151,8 @@ public class BossBase : EnemyNormalBASE
         bossLevel = 1;
         bossAnimation = GetComponent<Animator>();
 
-        // patternDelay는 인스펙터 값(초)을 ms로 한 번만 변환. OnEnable이 재호출돼도 누적 안 됨.
-        if (!_patternDelayConverted)
-        {
-            patternDelay *= 1000;
-            _patternDelayConverted = true;
-        }
+        // 인스펙터 값(초)을 ms로 변환. 원본(patternDelaySeconds)은 그대로 두므로 OnEnable이 재호출돼도 누적되지 않는다.
+        patternDelay = Mathf.RoundToInt(patternDelaySeconds * 1000f);
 
         player = FindFirstObjectByType<GridPlayer>();
 
@@ -308,7 +308,23 @@ public class BossBase : EnemyNormalBASE
         if (currentHp <= 0)
         {
             isDying = true;
+            DisableHitDetection();
             OnDeath().Forget();
+        }
+    }
+
+    public bool IsDying => isDying;
+
+    // 사망 판정 즉시 피격 판정 제거. 사망 연출(애니메이션/파티클) 동안 Destroy 전까지 남아 있어도
+    // 근접 공격(TurnManager.GetEntityAt)과 투척 무기(Collider2D)에 더 이상 맞지 않게 한다.
+    protected void DisableHitDetection()
+    {
+        if (this is IGridEntity gridEntity && TurnManager.Instance != null)
+            TurnManager.Instance.Unregister(gridEntity);
+
+        foreach (var col in GetComponentsInChildren<Collider2D>())
+        {
+            if (col != null) col.enabled = false;
         }
     }
 
