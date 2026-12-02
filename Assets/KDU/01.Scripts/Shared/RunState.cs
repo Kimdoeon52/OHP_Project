@@ -24,6 +24,13 @@ public class RunState : Singleton<RunState>
         GameEvents.OnDepthChanged?.Invoke(CurrentDepth);
     }
 
+    // 디버그 층 이동용 — 시드는 유지하고 현재 층만 바꾼다.
+    public void SetDepth(int depth)
+    {
+        CurrentDepth = Mathf.Max(1, depth);
+        GameEvents.OnDepthChanged?.Invoke(CurrentDepth);
+    }
+
     public void ResetRun(int seed, int depth = 1)
     {
         RunSeed = seed;

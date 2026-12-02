@@ -26,6 +26,9 @@ public class FloorTransitionController : MonoBehaviour
 
     private bool _transitioning;
 
+    public int FinalDepth => finalDepth;
+    public bool IsTransitioning => _transitioning;
+
     // 세이브가 있으면 로드해 둔 스냅샷. 초기 맵 빌드 후 ApplyState로 소비.
     private RunSnapshot _pendingLoad;
 
@@ -145,6 +148,32 @@ public class FloorTransitionController : MonoBehaviour
 
         if (blackHoldSeconds > 0f)
             yield return new WaitForSecondsRealtime(blackHoldSeconds);
+
+        if (fader != null)
+            yield return fader.FadeIn(fadeDuration);
+
+        _transitioning = false;
+    }
+
+    // 디버그 창 전용 — 지정한 층으로 바로 이동. 세이브는 하지 않는다.
+    public bool DebugJumpToDepth(int targetDepth)
+    {
+        if (_transitioning || !ValidateDeps())
+            return false;
+
+        _transitioning = true;
+        StartCoroutine(DebugJumpCoroutine(Mathf.Clamp(targetDepth, 1, finalDepth)));
+        return true;
+    }
+
+    private IEnumerator DebugJumpCoroutine(int targetDepth)
+    {
+        if (fader != null)
+            yield return fader.FadeOut(fadeDuration);
+
+        runState.SetDepth(targetDepth);
+
+        yield return BuildFloorCoroutine();
 
         if (fader != null)
             yield return fader.FadeIn(fadeDuration);

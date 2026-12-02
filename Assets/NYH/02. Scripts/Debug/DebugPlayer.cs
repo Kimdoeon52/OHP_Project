@@ -114,6 +114,8 @@ public class DebugPlayer : MonoBehaviour
     private void Update()
     {
         if (!enableHotkeys) return;
+        // 디버그 창 입력칸에 숫자를 입력할 때 단축키(1~9)가 같이 눌리지 않게 막는다.
+        if (KeyBindingManager.ShouldBlockGameplayInput) return;
 
         if (Input.GetKeyDown(damageKey))
             DamagePlayer();

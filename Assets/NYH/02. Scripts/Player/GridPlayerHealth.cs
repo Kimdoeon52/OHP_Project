@@ -11,6 +11,9 @@ public class GridPlayerHealth : MonoBehaviour, IDamageable
 {
     public static GridPlayerHealth Instance { get; private set; }
 
+    /// <summary>디버그 창에서 켜는 무적 모드. 켜져 있으면 받는 피해를 전부 무시한다.</summary>
+    public static bool DebugInvincible { get; set; }
+
     [Header("기본 체력")]
     [Tooltip("NYHPlayerStats가 없을 때 사용할 기본 최대 체력입니다. Stats 컴포넌트가 있으면 MaxHealth 값을 우선 사용합니다.")]
     [SerializeField] private int maxHp = 100;
@@ -68,6 +71,8 @@ public class GridPlayerHealth : MonoBehaviour, IDamageable
     private void Update()
     {
         if (!enableDebugDamageKey || IsDead) return;
+        // 디버그 창 입력칸에 타이핑 중일 때 H키로 피해가 들어가지 않게 막는다.
+        if (PrototypeRT.KeyBindingManager.ShouldBlockGameplayInput) return;
 
         if (Input.GetKeyDown(debugDamageKey))
             TakeDamage(debugDamageAmount);
@@ -119,6 +124,8 @@ public class GridPlayerHealth : MonoBehaviour, IDamageable
     public void TakeDamageWithCombatText(int amount, int criticalReferenceMaxDamage)
     {
         if (IsDead || amount <= 0) return;
+        // 디버그 창 무적 모드
+        if (DebugInvincible) return;
 
         // 최종 데미지 산출 로직 위임 (방어, 회피 반영)
         int finalDamage = CalculateIncomingDamage(amount);

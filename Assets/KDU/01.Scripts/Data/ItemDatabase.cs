@@ -43,6 +43,9 @@ public class ItemDatabase : ScriptableObject
         set => _instance = value;
     }
 
+    // 디버그 창 아이템 목록용 읽기 전용 접근
+    public IReadOnlyList<ItemBase> Items => items;
+
     public ItemBase GetItem(int id)
     {
         EnsureMaps();
