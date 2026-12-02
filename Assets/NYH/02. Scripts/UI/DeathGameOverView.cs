@@ -133,7 +133,7 @@ public class DeathGameOverView : MonoBehaviour
             return;
         }
 
-        SceneManager.LoadScene(0);
+        SceneManager.LoadScene("NYH_MainScene");
     }
 
     private void OnRestartClicked()

@@ -21,7 +21,7 @@ public class EndingSequenceController : MonoBehaviour
     [Header("복귀")]
     [Tooltip("로딩 씬 이름. 비우면 메인 씬 직접 로드")]
     [SerializeField] private string loadingSceneName = "Loading";
-    [Tooltip("메인 화면 씬 이름. 비우면 Build Settings 0번 씬")]
+    [Tooltip("메인 화면 씬 이름. 비우면 0번 씬(오프닝)")]
     [SerializeField] private string mainMenuSceneName = "NYH_MainScene";
 
     private bool _finished;
@@ -112,7 +112,7 @@ public class EndingSequenceController : MonoBehaviour
         }
         else
         {
-            SceneManager.LoadScene(0); // Build Settings 첫 씬 = 타이틀
+            SceneManager.LoadScene(0); // Build Settings 첫 씬 = 오프닝
         }
     }
 }

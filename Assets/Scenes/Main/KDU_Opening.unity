@@ -336,7 +336,7 @@ MonoBehaviour:
   skipKeys: 200000001b0000000d000000
   skipButton: {fileID: 0}
   loadingSceneName: Loading
-  mainMenuSceneName: NYH_Grid
+  mainMenuSceneName: NYH_MainScene
 --- !u!4 &749704192
 Transform:
   m_ObjectHideFlags: 0
@@ -807,7 +807,7 @@ MonoBehaviour:
   exitDuration: 4
   lastDialogueText: "msg_\uC624\uD504\uB2DD2"
   lastTextFadeDuration: 2
-  nextSceneName: NYH_Grid
+  nextSceneName: NYH_MainScene
   onEndingFinished:
     m_PersistentCalls:
       m_Calls: []
