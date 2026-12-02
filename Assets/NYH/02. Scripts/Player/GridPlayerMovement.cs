@@ -59,6 +59,15 @@ public class GridPlayerMovement : MonoBehaviour
     [Tooltip("켜면 이동 초반에 살짝 머물렀다가 튀어나가고 착지 직전에 감속합니다(SmoothStep). 끄면 등속 이동.")]
     [SerializeField] private bool easeJumpMove = true;
 
+    [Header("고속 이동 연출 (실제 이동 속도와 무관)")]
+    [Tooltip("한 칸 이동 시간이 이 값(초)보다 짧으면 '고속 이동 연출'로 바뀝니다.\n" +
+             "칸마다 점프 자세를 처음부터 다시 고르면 착지 자세가 1프레임도 안 보여 다리를 든 채 떠 보이므로,\n" +
+             "고속에서는 이 시간 주기로 체공/착지 자세를 번갈아 보여줍니다(점프 모션 한 번이 여러 칸에 걸침).")]
+    [SerializeField, Min(0.02f)] private float fastMoveVisualThreshold = 0.12f;
+
+    [Tooltip("고속 이동 때 칸마다 튀어 오르는 높이 배율의 최저값입니다. 이동이 빠를수록 이 값에 가까워져 몸이 덜 출렁입니다.")]
+    [SerializeField, Range(0f, 1f)] private float fastHopHeightScale = 0.25f;
+
     [Header("Move Mode")]
     [SerializeField] private PlayerGridMoveMode moveMode = PlayerGridMoveMode.ContinuousGridMove;
 
@@ -120,6 +129,12 @@ public class GridPlayerMovement : MonoBehaviour
     /// 현재 한 칸 이동의 진행도(0~1). 애니메이션이 점프 프레임(준비/체공/착지)을 고르는 기준입니다.
     /// </summary>
     public float CurrentMoveProgress { get; private set; }
+
+    /// <summary>현재 한 칸 이동이 고속 이동 연출 대상인지 여부. 애니메이션이 자세 선택 방식을 바꾸는 기준입니다.</summary>
+    public bool IsFastMoveVisual => CurrentMoveDuration < fastMoveVisualThreshold;
+
+    /// <summary>고속 이동 연출에서 체공→착지 자세 한 사이클에 걸리는 시간(초).</summary>
+    public float FastMoveVisualCycle => fastMoveVisualThreshold;
 
     private GridPlayer _player;
     private NYHPlayerStats _stats;
@@ -246,6 +261,10 @@ public class GridPlayerMovement : MonoBehaviour
         OnMoveSucceeded?.Invoke(direction);
         PlayStepSfx(target);
 
+        // 고속일수록 칸마다 튀는 높이를 줄인다. 매우 빠르면 빠른 종종걸음처럼 낮게 이동해 출렁임이 거슬리지 않는다.
+        float hopScale = Mathf.Lerp(fastHopHeightScale, 1f, Mathf.Clamp01(CurrentMoveDuration / fastMoveVisualThreshold));
+        float hopHeight = jumpHopHeight * hopScale;
+
         float elapsed = 0f;
         while (elapsed < CurrentMoveDuration)
         {
@@ -255,7 +274,7 @@ public class GridPlayerMovement : MonoBehaviour
             float moveT = easeJumpMove ? Mathf.SmoothStep(0f, 1f, t) : t;
 
             // 점프 궤적: 수평 이동 + sin 곡선 높이. 높이는 화면 연출용이며 GridPosition과 무관합니다.
-            VisualHopOffset = Vector3.up * (Mathf.Sin(t * Mathf.PI) * jumpHopHeight);
+            VisualHopOffset = Vector3.up * (Mathf.Sin(t * Mathf.PI) * hopHeight);
             transform.position = Vector3.Lerp(startWorld, targetWorld, moveT) + VisualHopOffset;
             yield return null;
         }

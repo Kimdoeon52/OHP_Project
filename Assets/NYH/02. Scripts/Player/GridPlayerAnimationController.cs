@@ -97,6 +97,10 @@ public class GridPlayerAnimationController : MonoBehaviour
     [Tooltip("회복 프레임을 보여 줄 시간(초). 0이면 바로 Idle.")]
     [SerializeField, Min(0f)] private float moveRecoveryDuration = 0.08f;
 
+    [Header("고속 이동 연출")]
+    [Tooltip("고속 이동(GridPlayerMovement.fastMoveVisualThreshold보다 빠른 이동)에서 한 사이클 중 체공 자세가 보이는 비율. 나머지는 착지 자세입니다.")]
+    [SerializeField, Range(0.1f, 0.9f)] private float fastCycleAirRatio = 0.5f;
+
     private Animator _animator;
     private SpriteRenderer _spriteRenderer;
     private GridPlayer _player;
@@ -110,6 +114,8 @@ public class GridPlayerAnimationController : MonoBehaviour
     private float _cachedAttackClipLength = -1f;
     private int _currentJumpFrame = -1;
     private float _lastMoveStartedTime;
+    private bool _fastCycleActive;    // 고속 이동 연출 중: 칸 단위가 아니라 시간 주기로 자세를 고른다
+    private float _fastCycleElapsed;
 
     private void Awake()
     {
@@ -118,6 +124,9 @@ public class GridPlayerAnimationController : MonoBehaviour
         _player = GetComponent<GridPlayer>();
         _isFacingRight = faceRightByDefault;
         ApplyFacing();
+
+        // 자식 "Shadow"가 점프 때 같이 뜨거나 좌우 반전 때 어긋나지 않도록 바닥 고정 컴포넌트를 붙입니다.
+        PlayerShadowFollower.EnsureFor(transform);
     }
 
     private void OnEnable()
@@ -150,6 +159,7 @@ public class GridPlayerAnimationController : MonoBehaviour
 
         _isMoveVisualActive = false;
         _isAttackVisualActive = false;
+        _fastCycleActive = false;
     }
 
     private void OnDestroy()
@@ -208,6 +218,9 @@ public class GridPlayerAnimationController : MonoBehaviour
     {
         if (_isDead) return;
 
+        // 직전 칸에서 이어지는 연속 이동인지 (멈춤 처리 대기 중이어도 아직 이동 연출 중이면 연속으로 본다)
+        bool wasMoveVisualActive = _isMoveVisualActive;
+
         if (_moveFinishCoroutine != null)
         {
             StopCoroutine(_moveFinishCoroutine);
@@ -227,6 +240,22 @@ public class GridPlayerAnimationController : MonoBehaviour
         // Animator를 멈춘 채 이동 진행도에 따라 프레임을 직접 고른다 → Update의 UpdateJumpFrame 참고.
         if (_animator != null)
             _animator.speed = 0f;
+
+        if (_player.Movement.IsFastMoveVisual)
+        {
+            // 고속: 칸마다 자세를 처음(체공)부터 다시 고르면 착지 자세가 1프레임도 안 그려져
+            // 다리를 든 체공 자세로 굳어 보인다. 연속 이동이면 사이클을 끊지 않고 이어간다.
+            if (!(wasMoveVisualActive && _fastCycleActive))
+            {
+                _fastCycleActive = true;
+                _fastCycleElapsed = 0f;
+                _currentJumpFrame = -1;
+                ShowJumpFrame(1);
+            }
+            return;
+        }
+
+        _fastCycleActive = false;
         _currentJumpFrame = -1;
         ShowJumpFrame(0);
     }
@@ -235,7 +264,20 @@ public class GridPlayerAnimationController : MonoBehaviour
     private void UpdateJumpFrame()
     {
         if (_isAttackVisualActive || !_isMoveVisualActive) return;
-        if (_player == null || _player.Movement == null || !_player.Movement.IsMoving) return;
+        if (_player == null || _player.Movement == null) return;
+
+        if (_fastCycleActive)
+        {
+            // 고속 이동: 칸 경계와 무관하게 일정 주기로 체공 → 착지를 번갈아 보여준다.
+            // 칸 사이 빈 프레임(IsMoving == false)에도 사이클을 계속 진행해 자세가 끊기지 않게 한다.
+            float cycle = Mathf.Max(0.02f, _player.Movement.FastMoveVisualCycle);
+            _fastCycleElapsed += Time.deltaTime;
+            float phase = Mathf.Repeat(_fastCycleElapsed, cycle) / cycle;
+            ShowJumpFrame(phase < fastCycleAirRatio ? 1 : 2);
+            return;
+        }
+
+        if (!_player.Movement.IsMoving) return;
 
         float progress = _player.Movement.CurrentMoveProgress;
         int frame = progress < moveTakeoffEndProgress ? 0
@@ -270,6 +312,9 @@ public class GridPlayerAnimationController : MonoBehaviour
     private void OnMoveStepLanded()
     {
         if (_isDead || _isAttackVisualActive || !_isMoveVisualActive) return;
+
+        // 고속 이동 연출 중에는 시간 주기가 자세를 정하므로 칸 착지마다 강제로 바꾸지 않는다.
+        if (_fastCycleActive) return;
 
         // 2프레임(착지)으로 고정 — 다음 칸 시작 시 0프레임(준비)로 자연스럽게 이어진다.
         ShowJumpFrame(2);
@@ -306,6 +351,7 @@ public class GridPlayerAnimationController : MonoBehaviour
         ResetTriggerIfConfigured(moveTriggerName);
         SetBoolIfConfigured(isMovingBoolName, false);
         _isMoveVisualActive = false;
+        _fastCycleActive = false;
 
         if (_isAttackVisualActive)
         {
@@ -380,6 +426,7 @@ public class GridPlayerAnimationController : MonoBehaviour
 
         _isDead = true;
         _isMoveVisualActive = false;
+        _fastCycleActive = false;
         _isAttackVisualActive = false;
         if (_attackSpeedCoroutine != null)
         {
