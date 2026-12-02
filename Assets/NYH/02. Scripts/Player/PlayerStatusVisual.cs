@@ -119,6 +119,24 @@ public class PlayerStatusVisual : MonoBehaviour
         ApplyEffect(visual.EffectPrefab);
     }
 
+    /// <summary>상태 색을 칠하는 대상 SpriteRenderer입니다. 보스 피격 플래시가 어느 렌더러를 상태 색으로 되돌릴지 판단할 때 씁니다.</summary>
+    public SpriteRenderer TargetRenderer => playerRenderer;
+
+    /// <summary>
+    /// 지금 상태 목록 기준으로 대상이 가져야 할 색을 돌려줍니다. (상태가 없으면 정상 색)
+    /// 피격 플래시처럼 색을 잠깐 바꾸는 연출은 원래 색 대신 이 색으로 복구해야 상태 색이 지워지지 않습니다.
+    /// </summary>
+    public Color GetCurrentColor()
+    {
+        if (_statusController == null) return normalColor;
+
+        _statusController.GetActiveStatusTypes(_activeStatuses);
+        if (TryGetTopVisual(out StatusVisualEntry visual) && visual.ChangePlayerColor)
+            return visual.PlayerColor;
+
+        return normalColor;
+    }
+
     private bool TryGetTopVisual(out StatusVisualEntry visual)
     {
         for (int i = 0; i < visuals.Length; i++)

@@ -340,16 +340,34 @@ public class BossBase : EnemyNormalBASE
         }
         _activeTweens.Clear();
 
-        // 빨간색으로 변경 후 0.1초 동안 원래 색상으로 복구
+        // 상태이상 색(화상 주황 등)을 칠하는 렌더러는 원래 색이 아니라 "현재 상태 색"으로 복구해야 한다.
+        // 예전에는 원래 색(흰색)으로만 복구해서, 방어력 0인 보스가 화상 틱(1초마다 1피해)을 맞는 순간
+        // 주황색이 지워지고 화상은 남아 있는데 안 걸린 것처럼 보였다.
+        PlayerStatusVisual statusVisual = GetComponent<PlayerStatusVisual>();
+        SpriteRenderer statusRenderer = statusVisual != null ? statusVisual.TargetRenderer : null;
+
+        // 빨간색으로 변경 후 0.1초 동안 복구 색으로 되돌림
         foreach (var sr in _spriteRenderers)
         {
             if (sr == null) continue;
-            if (_originalColors.TryGetValue(sr, out Color originColor))
+            if (!_originalColors.TryGetValue(sr, out Color originColor)) continue;
+
+            bool isStatusRenderer = statusRenderer != null && sr == statusRenderer;
+            Color restoreColor = isStatusRenderer ? statusVisual.GetCurrentColor() : originColor;
+
+            sr.color = Color.red;
+            Tween t = sr.DOColor(restoreColor, 0.1f).SetEase(Ease.OutQuad);
+            if (isStatusRenderer)
             {
-                sr.color = Color.red;
-                Tween t = sr.DOColor(originColor, 0.1f).SetEase(Ease.OutQuad);
-                _activeTweens.Add(t);
+                // 플래시 도중 상태가 끝나거나 새로 걸려도 마지막엔 그 시점의 상태 색으로 맞춘다.
+                SpriteRenderer target = sr;
+                t.OnComplete(() =>
+                {
+                    if (target != null && statusVisual != null)
+                        target.color = statusVisual.GetCurrentColor();
+                });
             }
+            _activeTweens.Add(t);
         }
     }
 
