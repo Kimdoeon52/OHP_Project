@@ -26,6 +26,7 @@ public abstract class EnemyBase : EntityBase, IDamageable
     [SerializeField] private GoldPickup goldPickupPrefab;
     [Tooltip("아이템 픽업 프리팹")]
     [SerializeField] private ItemPickup dropItemPickupPrefab;
+    protected ItemPickup DropItemPickupPrefab => dropItemPickupPrefab;
 
     [Header("생명 파편 (확정 드롭)")]
     [Tooltip("사망 시 확정 드롭 아이템")]
