@@ -28,7 +28,13 @@ public class MousePointerDebug : MonoBehaviour
 
     private void Awake()
     {
+#if !UNITY_EDITOR
+        // 유니티 에디터 전용 디버그 도구 — 빌드에서는 컴포넌트를 바로 제거한다.
+        enabled = false;
+        Destroy(this);
+#else
         cachedCamera = Camera.main;
+#endif
     }
 
     private void Update()

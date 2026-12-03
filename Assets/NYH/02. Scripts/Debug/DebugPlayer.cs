@@ -103,7 +103,14 @@ public class DebugPlayer : MonoBehaviour
 
     private void Awake()
     {
+#if !UNITY_EDITOR
+        // 유니티 에디터 전용 디버그 도구 — 빌드에서는 컴포넌트를 바로 제거해 단축키가 동작하지 않게 한다.
+        // (클래스 자체를 빼면 씬에 붙은 컴포넌트가 Missing Script가 되므로 클래스는 남겨둔다.)
+        enabled = false;
+        Destroy(this);
+#else
         ResolveReferences();
+#endif
     }
 
     private void Reset()

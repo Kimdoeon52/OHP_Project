@@ -85,17 +85,27 @@ public class DebugConsoleWindow : MonoBehaviour
     private GUIStyle _richLabel;
     private GUIStyle _headerLabel;
 
-    // 정식(릴리즈) 빌드에서도 F1 / ` 키로 디버그 콘솔을 열 수 있도록 항상 생성한다.
-    // 배포용 빌드에서 막고 싶으면 이 메서드를 다시 #if UNITY_EDITOR || DEVELOPMENT_BUILD 로 감싸면 된다.
+    // 유니티 에디터에서만 자동 생성한다. 빌드(개발 빌드 포함)에서는 디버그 창이 생기지 않는다.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
+#if UNITY_EDITOR
         if (FindAnyObjectByType<DebugConsoleWindow>() != null)
             return;
 
         var go = new GameObject("[DebugConsoleWindow]");
         DontDestroyOnLoad(go);
         go.AddComponent<DebugConsoleWindow>();
+#endif
+    }
+
+    // 씬에 직접 배치된 경우에도 빌드에서는 스스로 제거한다.
+    private void Awake()
+    {
+#if !UNITY_EDITOR
+        enabled = false;
+        Destroy(this);
+#endif
     }
 
     private void OnDisable()
