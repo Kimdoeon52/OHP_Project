@@ -118,6 +118,9 @@ public class SpecialPattern : MonoBehaviour
 
         ClearPaintedTiles();
 
+        // 이미 깔려 있던 추격 크리스탈이 수명 종료 시 가장자리 칸을 풀지 않도록
+        var existingCrystals = FindObjectsByType<Phase2Crystal>(FindObjectsSortMode.None);
+
         // 맵 가장자리에서 고정 3칸 두께로 벽 생성
         int xEdge = 3;
         int yEdge = 3;
@@ -144,6 +147,11 @@ public class SpecialPattern : MonoBehaviour
                         
                         // 프리팹 컴포넌트에 의존하지 않고 SpecialPattern이 직접 이동 불가를 확실하게 세팅
                         GridSystem.Instance.BlockCell(cell);
+                        foreach (var crystal in existingCrystals)
+                        {
+                            if (crystal != null)
+                                crystal.TryDetachGridBlock(cell);
+                        }
 
                         Phase2Crystal p2c = go.GetComponent<Phase2Crystal>();
                         if (p2c != null)

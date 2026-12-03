@@ -29,13 +29,23 @@ public class Phase2Crystal : MonoBehaviour
     {
         Setup(tint, scaleMultiplier, lifetime);
 
+        // 이미 다른 오브젝트가 막은 칸이면 소유하지 않음 (해제 시 남의 벽을 뚫지 않게)
+        if (GridSystem.Instance == null || GridSystem.Instance.IsCellBlocked(pos))
+            return;
+
         gridPos = pos;
         hasGridPos = true;
+        GridSystem.Instance.BlockCell(gridPos);
+    }
 
-        if (GridSystem.Instance != null)
-        {
-            GridSystem.Instance.BlockCell(gridPos);
-        }
+    // 이 칸의 차단 소유권을 넘김 (해제하지 않음)
+    public bool TryDetachGridBlock(Vector2Int pos)
+    {
+        if (!hasGridPos || gridPos != pos)
+            return false;
+
+        hasGridPos = false;
+        return true;
     }
 
     private void Start()
