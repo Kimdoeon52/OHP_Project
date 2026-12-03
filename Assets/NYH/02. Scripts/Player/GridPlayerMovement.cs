@@ -65,8 +65,16 @@ public class GridPlayerMovement : MonoBehaviour
              "고속에서는 이 시간 주기로 체공/착지 자세를 번갈아 보여줍니다(점프 모션 한 번이 여러 칸에 걸침).")]
     [SerializeField, Min(0.02f)] private float fastMoveVisualThreshold = 0.12f;
 
-    [Tooltip("고속 이동 때 칸마다 튀어 오르는 높이 배율의 최저값입니다. 이동이 빠를수록 이 값에 가까워져 몸이 덜 출렁입니다.")]
-    [SerializeField, Range(0f, 1f)] private float fastHopHeightScale = 0.25f;
+    [Header("점프 박자 (화면 연출 전용, 실제 이동/판정과 무관)")]
+    [Tooltip("점프 한 번의 최소 시간(초). 한 칸 이동이 이보다 빠르면 점프 한 번이 여러 칸에 걸쳐,\n" +
+             "아무리 빨라도 점프 높이와 체공/착지 모션이 또렷하게 보입니다. 느릴 때는 한 칸 = 점프 한 번 그대로입니다.")]
+    [SerializeField, Min(0.05f)] private float minHopDuration = 0.16f;
+
+    [Tooltip("이동을 멈췄을 때 공중에 떠 있으면 이 시간(초) 안에 착지시킵니다. 연출 때문에 멈춤이 늦어 보이지 않게 합니다.")]
+    [SerializeField, Min(0f)] private float stopLandDuration = 0.06f;
+
+    [Tooltip("키를 누르고 있어 다음 칸으로 이어질 예정일 때, 다음 이동이 이 시간(초) 안에 시작되지 않으면 착지 처리합니다.")]
+    [SerializeField, Min(0f)] private float chainGraceSeconds = 0.06f;
 
     [Header("Move Mode")]
     [SerializeField] private PlayerGridMoveMode moveMode = PlayerGridMoveMode.ContinuousGridMove;
@@ -135,6 +143,17 @@ public class GridPlayerMovement : MonoBehaviour
 
     /// <summary>고속 이동 연출에서 체공→착지 자세 한 사이클에 걸리는 시간(초).</summary>
     public float FastMoveVisualCycle => fastMoveVisualThreshold;
+
+    /// <summary>
+    /// 현재 점프 한 번의 진행도(0 = 도약, 1 = 착지). 칸 경계가 아니라 점프 박자 기준이라
+    /// 고속 이동에서는 점프 한 번이 여러 칸에 걸칩니다. 높이와 애니메이션 자세가 모두 이 값을 따릅니다.
+    /// </summary>
+    public float HopPhase { get; private set; } = 1f;
+
+    /// <summary>점프 연출이 진행 중인지(이동 중이거나, 멈춘 직후 착지 중) 여부.</summary>
+    public bool IsHopActive { get; private set; }
+
+    private Coroutine _settleCoroutine;
 
     private GridPlayer _player;
     private NYHPlayerStats _stats;
@@ -241,29 +260,43 @@ public class GridPlayerMovement : MonoBehaviour
         if (statusController != null)
             totalCost = statusController.ModifyMoveTimeCost(totalCost);
 
-        Vector3 startWorld = transform.position;
+        // 연속 이동 중에는 직전 칸의 점프 높이가 Transform에 남아 있으므로 바닥 위치 기준으로 시작한다.
+        Vector3 startWorld = transform.position - VisualHopOffset;
         _player.SetGridPosition(target);
         Vector3 targetWorld = transform.position;
 
         // EntityBase.SetGridPosition은 즉시 순간이동하므로 화면 위치만 원래대로 되돌린 뒤 직접 보간합니다.
-        transform.position = startWorld;
+        transform.position = startWorld + VisualHopOffset;
 
         _moveCoroutine = StartCoroutine(MoveToCell(direction, target, startWorld, targetWorld, totalCost));
     }
 
     private IEnumerator MoveToCell(Vector2Int direction, Vector2Int target, Vector3 startWorld, Vector3 targetWorld, float totalCost)
     {
+        // 직전 칸에서 점프가 이어지는 중이면(연속 이동) 착지 처리를 멈추고 같은 점프 박자를 이어간다.
+        bool chained = IsHopActive;
+        StopSettle();
+
         IsMoving = true;
         CurrentMoveDuration = GetMoveDuration();
         CurrentMoveProgress = 0f;
 
+        // 점프 박자: 점프 한 번은 최소 minHopDuration. 한 칸이 그보다 빠르면 점프 한 번이 여러 칸에 걸친다.
+        // 느릴 때(ratio = 1)는 칸 시작 = 도약, 칸 끝 = 착지로 정확히 맞는다.
+        float hopDuration = Mathf.Max(CurrentMoveDuration, minHopDuration);
+        float hopAdvancePerTile = CurrentMoveDuration / hopDuration;
+        float hopStartPhase = chained && HopPhase < 1f ? HopPhase : 0f;
+        HopPhase = hopStartPhase;
+        IsHopActive = true;
+
+        // 수평 보간: 연속 이동 중에는 등속(칸 경계에서 멈칫하지 않게).
+        // 처음 출발할 때는 키를 누르고 있으면 가속만(다음 칸 등속과 속도가 이어짐), 한 칸 탭 이동이면 가속+감속.
+        bool holdingMove = _player.Input != null && _player.Input.TryGetHeldMoveDirection(out _);
+        int easeMode = !easeJumpMove || chained ? 0 : holdingMove ? 1 : 2;
+
         OnMoveSpeedChanged?.Invoke(GetAnimationSpeedMultiplier());
         OnMoveSucceeded?.Invoke(direction);
         PlayStepSfx(target);
-
-        // 고속일수록 칸마다 튀는 높이를 줄인다. 매우 빠르면 빠른 종종걸음처럼 낮게 이동해 출렁임이 거슬리지 않는다.
-        float hopScale = Mathf.Lerp(fastHopHeightScale, 1f, Mathf.Clamp01(CurrentMoveDuration / fastMoveVisualThreshold));
-        float hopHeight = jumpHopHeight * hopScale;
 
         float elapsed = 0f;
         while (elapsed < CurrentMoveDuration)
@@ -271,17 +304,18 @@ public class GridPlayerMovement : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / CurrentMoveDuration);
             CurrentMoveProgress = t;
-            float moveT = easeJumpMove ? Mathf.SmoothStep(0f, 1f, t) : t;
+            float moveT = easeMode == 0 ? t
+                        : easeMode == 1 ? 2f * t * t - t * t * t   // 가속만: 끝 속도가 등속과 같다
+                        : Mathf.SmoothStep(0f, 1f, t);
 
-            // 점프 궤적: 수평 이동 + sin 곡선 높이. 높이는 화면 연출용이며 GridPosition과 무관합니다.
-            VisualHopOffset = Vector3.up * (Mathf.Sin(t * Mathf.PI) * hopHeight);
+            // 높이는 칸 진행도가 아니라 점프 박자로 계산한다. 화면 연출용이며 GridPosition과 무관합니다.
+            SetHopPhase(hopStartPhase + t * hopAdvancePerTile);
             transform.position = Vector3.Lerp(startWorld, targetWorld, moveT) + VisualHopOffset;
             yield return null;
         }
 
-        VisualHopOffset = Vector3.zero;
         CurrentMoveProgress = 1f;
-        transform.position = targetWorld;
+        transform.position = targetWorld + VisualHopOffset;
 
         HazardTerrainEffect.ApplyOnEnter(_player, target);
         VisionSystem.Instance.UpdateVision(_player.GridPosition);
@@ -305,10 +339,99 @@ public class GridPlayerMovement : MonoBehaviour
             FinishMoveVisual();
         }
 
+        // 공중에서 칸 이동이 끝났으면: 다음 칸이 이어지면 점프를 그대로 이어가고, 멈추면 짧게 착지시킨다.
+        StartSettle(keepMoveAnimation);
+
         if (UsesActionDelayForMovement)
             TurnManager.Instance.OnPlayerActionCompleted(totalCost, skipEnemyTurnDelay);
         else
             TurnManager.Instance.OnPlayerActionCompletedWithoutEnemyTurns(totalCost);
+    }
+
+    // 점프 진행도를 정하고 그에 맞는 높이를 계산한다. 1을 넘으면 다음 점프로 넘어간다(정확히 1이면 착지 상태 유지).
+    private void SetHopPhase(float rawPhase)
+    {
+        HopPhase = rawPhase > 1f ? rawPhase - 1f : Mathf.Max(0f, rawPhase);
+        VisualHopOffset = Vector3.up * (Mathf.Sin(HopPhase * Mathf.PI) * jumpHopHeight);
+    }
+
+    private void StartSettle(bool waitForChain)
+    {
+        StopSettle();
+
+        if (HopPhase >= 1f)
+        {
+            // 이미 착지 상태면 정리만 한다. 연속 이동이면 다음 칸이 새 점프로 시작한다.
+            VisualHopOffset = Vector3.zero;
+            IsHopActive = waitForChain;
+            if (waitForChain)
+                _settleCoroutine = StartCoroutine(SettleHopRoutine(true));
+            return;
+        }
+
+        _settleCoroutine = StartCoroutine(SettleHopRoutine(waitForChain));
+    }
+
+    private void StopSettle()
+    {
+        if (_settleCoroutine == null)
+            return;
+
+        StopCoroutine(_settleCoroutine);
+        _settleCoroutine = null;
+    }
+
+    /// <summary>
+    /// 이동이 끝난 뒤 공중에 떠 있는 점프를 마무리한다.
+    /// waitForChain이면 다음 칸 이동이 곧 시작될 수 있으므로 잠깐(chainGraceSeconds) 공중 자세를 유지하고,
+    /// 그 사이 이동이 시작되면 MoveToCell이 이 코루틴을 멈추고 점프를 이어받는다.
+    /// 바닥 위치는 매 프레임 GridPosition으로 다시 계산해 층 이동/순간이동이 끼어들어도 어긋나지 않는다.
+    /// </summary>
+    private IEnumerator SettleHopRoutine(bool waitForChain)
+    {
+        if (waitForChain)
+        {
+            float waited = 0f;
+            while (waited < chainGraceSeconds)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        float startPhase = Mathf.Min(HopPhase, 1f);
+        // 거의 착지했으면 더 빨리 끝낸다. 상승 중이면 꼭대기를 짧게 지나 착지한다.
+        float duration = stopLandDuration * Mathf.Clamp01((1f - startPhase) * 2f);
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            SetHopPhase(Mathf.Lerp(startPhase, 1f, Mathf.Clamp01(elapsed / duration)));
+            ApplyRestingHopPosition();
+            yield return null;
+        }
+
+        HopPhase = 1f;
+        VisualHopOffset = Vector3.zero;
+        ApplyRestingHopPosition();
+        IsHopActive = false;
+        _settleCoroutine = null;
+    }
+
+    private void ApplyRestingHopPosition()
+    {
+        if (GridSystem.Instance == null || _player == null)
+            return;
+
+        transform.position = GridSystem.Instance.GridToWorld(_player.GridPosition) + VisualHopOffset;
+    }
+
+    private void ResetHopVisual()
+    {
+        StopSettle();
+        HopPhase = 1f;
+        IsHopActive = false;
+        VisualHopOffset = Vector3.zero;
     }
 
     private void PlayStepSfx(Vector2Int target)
@@ -439,9 +562,10 @@ public class GridPlayerMovement : MonoBehaviour
             StopCoroutine(_moveCoroutine);
             _moveCoroutine = null;
         }
-        VisualHopOffset = Vector3.zero;
 
-        Vector3 startWorld = transform.position;
+        // 점프 중에 밀려나면 공중 높이를 뺀 바닥 위치에서 밀려나게 한다.
+        Vector3 startWorld = transform.position - VisualHopOffset;
+        ResetHopVisual();
         _player.SetGridPosition(targetGridPos);
         Vector3 targetWorld = transform.position;
         transform.position = startWorld;
@@ -479,7 +603,7 @@ public class GridPlayerMovement : MonoBehaviour
             _moveCoroutine = null;
         }
         IsMoving = false;
-        VisualHopOffset = Vector3.zero;
+        ResetHopVisual();
         OnMoveFinished?.Invoke();
         OnMoveSpeedChanged?.Invoke(1f);
     }
