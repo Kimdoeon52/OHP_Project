@@ -456,6 +456,22 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
             { Language.Korean, "힘이 부족합니다." },
             { Language.English, "Not enough strength." }
         }},
+        { "dlg_게임종료_제목", new Dictionary<Language, string> {
+            { Language.Korean, "게임 종료" },
+            { Language.English, "Quit Game" }
+        }},
+        { "dlg_게임종료_본문", new Dictionary<Language, string> {
+            { Language.Korean, "게임을 종료하시겠습니까?" },
+            { Language.English, "Are you sure you want to quit?" }
+        }},
+        { "dlg_메인화면_제목", new Dictionary<Language, string> {
+            { Language.Korean, "메인 화면" },
+            { Language.English, "Main Menu" }
+        }},
+        { "dlg_메인화면_본문", new Dictionary<Language, string> {
+            { Language.Korean, "메인 화면으로 돌아가시겠습니까?" },
+            { Language.English, "Return to the main menu?" }
+        }},
         { "msg_레벨업", new Dictionary<Language, string> {
             { Language.Korean, "레벨업!" },
             { Language.English, "Level Up!" }

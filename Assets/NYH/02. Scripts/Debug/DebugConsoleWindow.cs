@@ -3,7 +3,7 @@ using PrototypeRT;
 using UnityEngine;
 
 /// <summary>
-/// 게임 중 ` 키 / 화면 우상단 [DEBUG] 버튼으로 여는 통합 디버그 창입니다.
+/// 게임 중 Ctrl+Shift+Q로 여는 통합 디버그 창입니다(에디터·빌드 모두 동작).
 /// 기존 DebugPlayer의 단축키 기능을 클릭형 창 하나로 모았습니다.
 ///
 /// 탭 구성
@@ -24,12 +24,10 @@ public class DebugConsoleWindow : MonoBehaviour
     private const float BaseHeight = 680f;
 
     [Header("열기/닫기")]
-    [Tooltip("디버그 창을 여닫는 키입니다. F키 디버그는 꺼두었으므로 기본값은 None이고, ` 키나 [DEBUG] 버튼으로 엽니다.")]
-    [SerializeField] private KeyCode toggleKey = KeyCode.None;
-    [Tooltip("디버그 창을 여닫는 보조 키입니다.")]
-    [SerializeField] private KeyCode altToggleKey = KeyCode.BackQuote;
-    [Tooltip("화면 우상단에 작은 [DEBUG] 버튼을 표시해 클릭으로도 열 수 있게 합니다.")]
-    [SerializeField] private bool showCornerButton = true;
+    [Tooltip("디버그 창을 여닫는 키입니다. Ctrl + Shift와 함께 눌러야 열립니다(기본 Ctrl+Shift+Q).")]
+    [SerializeField] private KeyCode toggleKey = KeyCode.Q;
+    [Tooltip("화면 우상단에 작은 [DEBUG] 버튼을 표시해 클릭으로도 열 수 있게 합니다. 빌드에서 일반 플레이어가 누르지 않도록 기본은 꺼둡니다.")]
+    [SerializeField] private bool showCornerButton = false;
 
     [Header("표시")]
     [Tooltip("창 크기 배율입니다. 1080p 기준 해상도 배율에 곱해집니다.")]
@@ -49,7 +47,7 @@ public class DebugConsoleWindow : MonoBehaviour
     private Rect _windowRect = new Rect(40f, 40f, BaseWidth, BaseHeight);
     private Vector2 _scroll;
     private Vector2 _itemScroll;
-    private string _lastMessage = "` 키로 창을 여닫을 수 있습니다.";
+    private string _lastMessage = "Ctrl+Shift+Q로 창을 여닫을 수 있습니다.";
     private bool _blockingInput;
     private bool _clickKillMode;
 
@@ -85,27 +83,26 @@ public class DebugConsoleWindow : MonoBehaviour
     private GUIStyle _richLabel;
     private GUIStyle _headerLabel;
 
-    // 유니티 에디터에서만 자동 생성한다. 빌드(개발 빌드 포함)에서는 디버그 창이 생기지 않는다.
+    // 에디터와 빌드 모두에서 자동 생성한다. 숨겨진 단축키(Ctrl+Shift+Q)로만 열 수 있다.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
-#if UNITY_EDITOR
         if (FindAnyObjectByType<DebugConsoleWindow>() != null)
             return;
 
         var go = new GameObject("[DebugConsoleWindow]");
         DontDestroyOnLoad(go);
         go.AddComponent<DebugConsoleWindow>();
-#endif
     }
 
-    // 씬에 직접 배치된 경우에도 빌드에서는 스스로 제거한다.
-    private void Awake()
+    private static bool IsToggleComboDown(KeyCode key)
     {
-#if !UNITY_EDITOR
-        enabled = false;
-        Destroy(this);
-#endif
+        if (key == KeyCode.None || !Input.GetKeyDown(key))
+            return false;
+
+        bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        return ctrl && shift;
     }
 
     private void OnDisable()
@@ -117,7 +114,7 @@ public class DebugConsoleWindow : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(toggleKey) || Input.GetKeyDown(altToggleKey))
+        if (IsToggleComboDown(toggleKey))
             SetVisible(!_visible);
 
         if (_visible && _clickKillMode && Input.GetMouseButtonDown(0) && !IsMouseOverWindow())
@@ -224,7 +221,7 @@ public class DebugConsoleWindow : MonoBehaviour
         if (_visible)
         {
             ResolveReferences();
-            _windowRect = GUILayout.Window(WindowId, _windowRect, DrawWindow, "디버그 콘솔  (F1 / `)");
+            _windowRect = GUILayout.Window(WindowId, _windowRect, DrawWindow, "디버그 콘솔  (Ctrl+Shift+Q)");
             ClampWindowToScreen(scale);
         }
 

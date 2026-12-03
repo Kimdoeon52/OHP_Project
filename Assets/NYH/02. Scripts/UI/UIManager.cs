@@ -103,6 +103,11 @@ namespace PrototypeRT
         [Tooltip("메인 화면 이동 확인창의 취소 버튼. 누르면 확인창만 닫힌다.")]
         [SerializeField] private Button goToMainCancelButton;
 
+        [Header("Confirm Dialog")]
+        [Tooltip("켜면 게임 종료/메인 화면 확인을 공용 확인 카드(ConfirmDialog)로 띄웁니다.\n" +
+                 "실제 동작은 기존 확인 패널의 확인 버튼 OnClick(QuitGame, StartMainMenu 등)을 그대로 실행합니다. 끄면 기존 패널을 씁니다.")]
+        [SerializeField] private bool useConfirmDialog = true;
+
         [Header("Controllers")]
         [Tooltip("인벤토리 탭이 열렸을 때만 드래그/하이라이트 입력을 허용할 컨트롤러.")]
         [SerializeField] private InventoryController inventoryController;
@@ -118,6 +123,7 @@ namespace PrototypeRT
         private bool _lastWindowActive;
         private GameObject _topModalPanel;
         private GameObject _topModalBackground;
+        private ConfirmDialog _confirmDialog;
 
         // 탭 버튼별 원래 Normal 색 (선택 표시 해제용)
         private readonly Dictionary<Button, Color> _tabNormalColors = new Dictionary<Button, Color>();
@@ -281,12 +287,90 @@ namespace PrototypeRT
 
         public void OpenGameExitPanel()
         {
+            if (useConfirmDialog && TryOpenConfirmDialog(gameExitPanel, gameExitCancelButton,
+                    "dlg_게임종료_제목", "게임 종료", "dlg_게임종료_본문", "게임을 종료하시겠습니까?", "bt_게임종료", "게임 종료"))
+                return;
+
             OpenModalPanel(gameExitPanel, confirmModalBG);
         }
 
         public void OpenGoToMainPanel()
         {
+            if (useConfirmDialog && TryOpenConfirmDialog(goToMainPanel, goToMainCancelButton,
+                    "dlg_메인화면_제목", "메인 화면", "dlg_메인화면_본문", "메인 화면으로 돌아가시겠습니까?", "bt_메인화면", "메인화면"))
+                return;
+
             OpenModalPanel(goToMainPanel, confirmModalBG);
+        }
+
+        /// <summary>
+        /// 기존 확인 패널 대신 공용 확인 카드를 띄웁니다.
+        /// 확인을 누르면 기존 패널의 확인 버튼 OnClick을 그대로 실행하므로, 씬에 연결된 동작(QuitGame 등)이 바뀌지 않습니다.
+        /// </summary>
+        private bool TryOpenConfirmDialog(GameObject legacyPanel, Button legacyCancelButton,
+            string titleKey, string titleFallback, string messageKey, string messageFallback,
+            string confirmKey, string confirmFallback)
+        {
+            if (legacyPanel == null)
+                return false;
+
+            Button legacyConfirm = FindConfirmButton(legacyPanel, legacyCancelButton);
+            if (legacyConfirm == null)
+                return false;
+
+            if (_confirmDialog == null)
+            {
+                _confirmDialog = ConfirmDialog.Create(legacyPanel.transform, legacyPanel);
+                if (_confirmDialog == null)
+                    return false;
+
+                // Esc는 UIManager.LateUpdate가 CloseTopUI로 처리하므로 창 자체 Esc 처리는 끈다.
+                _confirmDialog.HandleEscape = false;
+            }
+
+            if (!IsWindowActive() && windowRoot != null)
+                windowRoot.SetActive(true);
+
+            CloseAllModalPanels();
+
+            _confirmDialog.Show(
+                LocalizationManager.GetOrDefault(titleKey, titleFallback),
+                LocalizationManager.GetOrDefault(messageKey, messageFallback),
+                LocalizationManager.GetOrDefault(confirmKey, confirmFallback),
+                LocalizationManager.GetOrDefault("bt_취소", "취소"),
+                onConfirm: () =>
+                {
+                    ReleaseConfirmDialogModal();
+                    legacyConfirm.onClick.Invoke();
+                },
+                onCancel: ReleaseConfirmDialogModal);
+
+            _topModalPanel = _confirmDialog.gameObject;
+            _topModalBackground = null;
+            SyncInventoryInput();
+            SyncUiInputBlock();
+            return true;
+        }
+
+        private void ReleaseConfirmDialogModal()
+        {
+            if (_confirmDialog != null && _topModalPanel == _confirmDialog.gameObject)
+                _topModalPanel = null;
+
+            SyncInventoryInput();
+            SyncUiInputBlock();
+        }
+
+        // 기존 확인 패널 안에서 취소 버튼이 아닌 버튼(= 확인 버튼)을 찾는다.
+        private static Button FindConfirmButton(GameObject panel, Button cancelButton)
+        {
+            foreach (Button button in panel.GetComponentsInChildren<Button>(true))
+            {
+                if (button != cancelButton)
+                    return button;
+            }
+
+            return null;
         }
 
         public void CloseTopModalPanel()
@@ -441,6 +525,8 @@ namespace PrototypeRT
             SetActive(gameExitPanel, false);
             SetActive(confirmModalBG, false);
             SetActive(goToMainPanel, false);
+            if (_confirmDialog != null)
+                _confirmDialog.Hide();
             _topModalPanel = null;
             _topModalBackground = null;
         }

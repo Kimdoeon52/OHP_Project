@@ -13,6 +13,20 @@ namespace PrototypeRT
         [Tooltip("창을 닫을 키")]
         [SerializeField] private KeyCode closeKey = KeyCode.Escape;
 
+        // 코드로 만든 창(ConfirmDialog 등)은 인스펙터 목록에 넣을 수 없으므로 여기에 등록한다. 항상 목록보다 먼저 닫힌다.
+        private static readonly List<GameObject> RuntimeTopPanels = new List<GameObject>();
+
+        public static void RegisterTopPanel(GameObject panel)
+        {
+            if (panel != null && !RuntimeTopPanels.Contains(panel))
+                RuntimeTopPanels.Add(panel);
+        }
+
+        public static void UnregisterTopPanel(GameObject panel)
+        {
+            RuntimeTopPanels.Remove(panel);
+        }
+
         private void Update()
         {
             if (!Input.GetKeyDown(closeKey))
@@ -28,6 +42,17 @@ namespace PrototypeRT
         // 목록에서 처음으로 켜져 있는 창 하나만 닫는다.
         private void CloseTopmostOpenPanel()
         {
+            // 씬 전환으로 파괴된 창은 목록에서 정리한다.
+            RuntimeTopPanels.RemoveAll(p => p == null);
+            for (int i = RuntimeTopPanels.Count - 1; i >= 0; i--)
+            {
+                if (!RuntimeTopPanels[i].activeInHierarchy)
+                    continue;
+
+                RuntimeTopPanels[i].SetActive(false);
+                return;
+            }
+
             for (int i = 0; i < panelsTopPriorityFirst.Count; i++)
             {
                 GameObject panel = panelsTopPriorityFirst[i];

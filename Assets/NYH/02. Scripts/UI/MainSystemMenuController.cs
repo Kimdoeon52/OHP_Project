@@ -83,6 +83,12 @@ namespace PrototypeRT
         [Tooltip("게임 종료 확인창에서 취소할 버튼입니다. 누르면 직전에 보던 패널로 돌아갑니다.")]
         [SerializeField] private Button cancelExitButton;
 
+        [Header("확인 카드")]
+        [Tooltip("켜면 게임 종료 확인을 공용 확인 카드(ConfirmDialog)로 띄웁니다. 기존 gameExitPanel은 모양(판/폰트)만 참고합니다. 끄면 기존 패널을 씁니다.")]
+        [SerializeField] private bool useConfirmDialog = true;
+
+        private ConfirmDialog _confirmDialog;
+
         private readonly Stack<MainSystemPanel> _panelHistory = new Stack<MainSystemPanel>();
 
         private MainSystemPanel _currentPanel;
@@ -154,6 +160,9 @@ namespace PrototypeRT
 
         public void OpenGameExit()
         {
+            if (useConfirmDialog && TryOpenExitDialog())
+                return;
+
             // 종료 패널은 별도 캔버스라 시스템 창(windowRoot)을 켜지 않고 단독으로만 표시합니다.
             SetActive(gameExitPanel, true);
         }
@@ -161,6 +170,35 @@ namespace PrototypeRT
         public void CloseGameExit()
         {
             SetActive(gameExitPanel, false);
+            if (_confirmDialog != null)
+                _confirmDialog.Hide();
+        }
+
+        private bool TryOpenExitDialog()
+        {
+            if (_confirmDialog == null)
+            {
+                Transform anchor = gameExitPanel != null ? gameExitPanel.transform : transform;
+                _confirmDialog = ConfirmDialog.Create(anchor, gameExitPanel);
+                if (_confirmDialog == null)
+                    return false;
+
+                // 로비에서는 LobbyEscController가 Esc로 창을 닫는다. 확인 카드를 맨 위 창으로 등록해
+                // Esc 한 번에 확인 카드만 닫히게 한다. 로비 Esc 처리기가 없으면 카드가 직접 Esc를 처리한다.
+                if (FindFirstObjectByType<LobbyEscController>(FindObjectsInactive.Include) != null)
+                    LobbyEscController.RegisterTopPanel(_confirmDialog.gameObject);
+                else
+                    _confirmDialog.HandleEscape = true;
+            }
+
+            SetActive(gameExitPanel, false);
+            _confirmDialog.Show(
+                LocalizationManager.GetOrDefault("dlg_게임종료_제목", "게임 종료"),
+                LocalizationManager.GetOrDefault("dlg_게임종료_본문", "게임을 종료하시겠습니까?"),
+                LocalizationManager.GetOrDefault("bt_게임종료", "게임 종료"),
+                LocalizationManager.GetOrDefault("bt_취소", "취소"),
+                onConfirm: QuitGame);
+            return true;
         }
 
         public void OpenCredit()
