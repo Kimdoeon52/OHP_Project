@@ -35,7 +35,7 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
 
     [Header("용암 장판 (낙하 자리에 남는 hazard)")]
     [Tooltip("장판 반경. 0 = 낙하 중심 1칸, 1 = 3x3. (낙하 직격 범위는 항상 3x3)")]
-    [SerializeField, Min(0)] private int lavaPoolRadius = 0;
+    [SerializeField, Min(0)] private int lavaPoolRadius = 1;
     [SerializeField] private float lavaPoolDuration = 7f;       // 장판 유지 시간(초)
     [SerializeField] private float lavaPoolTickInterval = 0.5f; // 가만히 서 있을 때 효과 재적용 간격(초)
     [SerializeField] private int lavaPoolSlowSeconds = 2;       // 둔화 시간(초) — hazard와 동일
@@ -812,7 +812,7 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
 
         Lava lava = effect.GetComponent<Lava>();
         if (lava == null) lava = effect.AddComponent<Lava>();
-        lava.Init(poolCells, lavaPoolDuration, lavaPoolTickInterval,
+        lava.Init(poolCells, centerCell, lavaPoolDuration, lavaPoolTickInterval,
                   lavaPoolSlowSeconds, lavaPoolBurnSeconds, lavaPoolBurnPower);
         return true;
     }

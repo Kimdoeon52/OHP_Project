@@ -19,7 +19,7 @@ public class PlayerShadowFollower : MonoBehaviour
     [SerializeField] private SpriteRenderer playerRenderer;
 
     [Tooltip("플레이어 위치 기준 그림자 위치(월드 단위). 0,0이면 플레이어 피벗 바로 아래. flipX가 꺼진 상태 기준이며 반전되면 X가 자동으로 뒤집힙니다.")]
-    [SerializeField] private Vector2 groundOffset = Vector2.zero;
+    [SerializeField] private Vector2 groundOffset = new Vector2(-0.06f, -0.37f);
 
     [Tooltip("좌우 반전 시 X 오프셋도 뒤집을지 여부.")]
     [SerializeField] private bool mirrorWithFlip = true;

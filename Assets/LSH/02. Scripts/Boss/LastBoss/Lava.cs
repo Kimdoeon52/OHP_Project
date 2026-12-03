@@ -49,18 +49,24 @@ public class Lava : MonoBehaviour
     [Header("장판 표시")]
     [Tooltip("장판 그리기 순서. 바닥/위험지형/벽(0~2) 위, 플레이어(8)·안개(10)·경고타일(20) 아래")]
     [SerializeField] private int poolSortingOrder = 3;
-    [Tooltip("장판 그림이 판정 칸을 채우는 비율. 스프라이트 테두리 여백 때문에 작아 보이면 1보다 크게")]
+    [Tooltip("장판 그림 크기(칸 수). 판정 범위와 별개 — 판정이 3x3이어도 그림은 이 크기로 중심에 그린다")]
+    [SerializeField, Min(0.1f)] private float visualCells = 1f;
+    [Tooltip("스프라이트 테두리 여백 보정 배율. 그림이 작아 보이면 1보다 크게")]
     [SerializeField] private float visualFill = 1f;
 
-    /// <param name="cells">장판이 덮는 칸</param>
+    private Vector2Int centerCell;
+
+    /// <param name="cells">장판이 덮는 칸 (밟은 판정 범위)</param>
+    /// <param name="center">낙하 중심 칸. 그림은 이 칸을 중심으로 visualCells 크기로 그린다</param>
     /// <param name="dur">장판 유지 시간(초)</param>
     /// <param name="interval">가만히 서 있을 때 효과를 다시 거는 간격(초)</param>
     /// <param name="slowSec">둔화 시간(초)</param>
     /// <param name="burnSec">화상 시간(초)</param>
     /// <param name="burnPower">화상 틱(1초)당 데미지</param>
-    public void Init(List<Vector2Int> cells, float dur, float interval, int slowSec, int burnSec, int burnPower)
+    public void Init(List<Vector2Int> cells, Vector2Int center, float dur, float interval, int slowSec, int burnSec, int burnPower)
     {
         affectedCells = new List<Vector2Int>(cells);
+        centerCell = center;
         duration = dur;
         tickInterval = Mathf.Max(0.05f, interval);
         s_slowSeconds = slowSec;
@@ -124,7 +130,8 @@ public class Lava : MonoBehaviour
         Destroy(gameObject);
     }
 
-    // 장판 그림을 실제 판정 칸(그리드) 영역에 정확히 맞춘다: 그림 중앙 = 칸 영역 중앙, 크기 = 칸 영역 크기.
+    // 장판 그림을 그리드에 맞춘다: 그림 중앙 = 낙하 중심 칸 중앙, 크기 = visualCells 칸.
+    // 판정 범위(affectedCells, 예: 3x3)와 그림 크기는 분리되어 있다.
     // 그리기 순서도 플레이어 아래로 내려서 플레이어를 가리지 않게 한다.
     private void FitVisualToGrid()
     {
@@ -134,28 +141,19 @@ public class Lava : MonoBehaviour
         var sr = GetComponent<SpriteRenderer>();
         if (sr != null) sr.sortingOrder = poolSortingOrder;
 
-        if (GridSystem.Instance == null || affectedCells.Count == 0) return;
+        if (GridSystem.Instance == null) return;
 
-        Vector2Int min = affectedCells[0], max = affectedCells[0];
-        foreach (var c in affectedCells)
-        {
-            min = Vector2Int.Min(min, c);
-            max = Vector2Int.Max(max, c);
-        }
-
-        // GridToWorld는 칸 중앙을 반환하므로 양 끝 칸 중앙의 평균이 영역 중앙
-        Vector3 worldMin = GridSystem.Instance.GridToWorld(min);
-        Vector3 worldMax = GridSystem.Instance.GridToWorld(max);
-        Vector3 center = (worldMin + worldMax) * 0.5f;
+        // GridToWorld는 칸 중앙을 반환
+        Vector3 center = GridSystem.Instance.GridToWorld(centerCell);
         transform.position = new Vector3(center.x, center.y, transform.position.z);
 
         if (sr == null || sr.sprite == null) return;
 
         // 칸 한 변의 월드 길이 (보통 1)
-        float cellSize = Mathf.Abs(GridSystem.Instance.GridToWorld(min + Vector2Int.right).x - worldMin.x);
+        float cellSize = Mathf.Abs(GridSystem.Instance.GridToWorld(centerCell + Vector2Int.right).x - center.x);
         if (cellSize <= 0f) cellSize = 1f;
 
-        Vector2 areaSize = new Vector2((max.x - min.x + 1) * cellSize, (max.y - min.y + 1) * cellSize) * visualFill;
+        Vector2 areaSize = Vector2.one * (visualCells * cellSize * visualFill);
         Bounds spriteBounds = sr.sprite.bounds; // 스케일 1 기준, 피벗을 원점으로 한 그림 영역
         Vector2 spriteSize = spriteBounds.size;
         if (spriteSize.x <= 0f || spriteSize.y <= 0f) return;
