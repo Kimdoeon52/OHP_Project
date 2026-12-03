@@ -280,6 +280,23 @@ public class GridPlayerCombat : MonoBehaviour
         return _finalStatModifiers != null ? _finalStatModifiers.ModifyAttackActionDelay(timeCost) : timeCost;
     }
 
+    /// <summary>
+    /// 투척 무기 같은 공격 행동의 기본 딜레이에 근접 공격과 같은 공격속도/상태이상/최종 보정을 적용합니다.
+    /// 공격속도 1일 때 baseDelay 그대로, 1 오를 때마다 attackSpeedCooldownMultiplier만큼 빨라집니다.
+    /// </summary>
+    public float GetAttackSpeedScaledDelay(float baseDelay)
+    {
+        if (_finalStatModifiers == null)
+            _finalStatModifiers = GetComponent<NYHFinalStatModifierController>();
+
+        float delay = Mathf.Max(minMeleeTimeCost, baseDelay / GetAttackSpeedFactor());
+        StatusController statusController = GetComponent<StatusController>();
+        if (statusController != null)
+            delay = statusController.ModifyAttackCooldown(delay);
+
+        return _finalStatModifiers != null ? _finalStatModifiers.ModifyAttackActionDelay(delay) : delay;
+    }
+
     public float GetMeleeActionInterval()
     {
         return Mathf.Max(GetMeleeCooldown(), GetModifiedMeleeTimeCost());

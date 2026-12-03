@@ -193,9 +193,20 @@ public class PlayerLevelSystem : MonoBehaviour
         else if (reachedLevel >= 8 && reachedLevel <= 10)
             tier = TraitTier.Tier3;
 
-        if (tier.HasValue)
-            TraitController.FindAvailableInstance()?.AddPoint(tier.Value, 1);
+        TraitController traits = tier.HasValue ? TraitController.FindAvailableInstance() : null;
+        if (traits != null)
+            traits.AddPoint(tier.Value, 1);
+
+        // 레벨업 공지(LevelUpNoticeView)가 "몇 단계 포인트를 얻었고 지금 몇 개 남았는지"를 띄우도록 알린다.
+        // 세이브 복원(SetLevelExp)은 LevelUp을 거치지 않으므로 이어하기 시 공지가 뜨지 않는다.
+        OnLevelUpNotice?.Invoke(reachedLevel, traits != null ? tier : null, traits != null ? traits.GetPoint(tier.Value) : 0);
     }
+
+    /// <summary>
+    /// 레벨업 1회마다 호출된다. (도달 레벨, 지급된 특성 티어(없으면 null), 지급 후 해당 티어 잔여 포인트)
+    /// 씬 전환에도 살아남는 공지 UI가 구독하므로 static으로 둔다.
+    /// </summary>
+    public static event Action<int, TraitTier?, int> OnLevelUpNotice;
 
     /// <summary>
     /// targetLevel에서 다음 레벨로 오르는 데 필요한 경험치를 계산한다.

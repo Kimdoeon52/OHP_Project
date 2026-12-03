@@ -25,6 +25,9 @@ namespace PrototypeRT
         [Tooltip("아이템 자동 추가에 사용할 기본 인벤토리 그리드입니다. 퀵슬롯 그리드가 아닌 큰 가방 그리드를 연결하세요.")]
         [SerializeField] private ItemGrid defaultInventoryGrid;
 
+        [Tooltip("획득한 투척/포션 등 1x1 소비 아이템을 먼저 넣을 퀵슬롯 그리드입니다. 비워두면 자동으로 찾습니다.")]
+        [SerializeField] private ItemGrid quickSlotGrid;
+
         [Header("아이템 사용")]
         [Tooltip("아이템을 들고 다시 클릭했을 때 더블클릭으로 인정할 최대 시간입니다.")]
         [SerializeField, Min(0.05f)] private float doubleClickMaxDelay = 0.25f;
@@ -214,15 +217,31 @@ namespace PrototypeRT
             // 이렇게 해야 같은 ItemInstance 구조를 장비/무기/스크롤/포션이 공유해도 수량 책임이 섞이지 않습니다.
             item.SetCount(amount);
 
+            // 투척/포션/회복 같은 1x1 퀵슬롯용 아이템은 퀵슬롯 빈칸에 먼저 넣고, 꽉 찼으면 가방으로 보냅니다.
+            ItemGrid targetGrid = _selectedGrid;
+            Vector2Int? pos = null;
+            if (ShouldAutoPlaceInQuickSlot(item))
+            {
+                ItemGrid quickGrid = ResolveQuickSlotGrid();
+                Vector2Int? quickPos = quickGrid != null ? quickGrid.FindSpaceForItem(item) : null;
+                if (quickPos != null)
+                {
+                    targetGrid = quickGrid;
+                    pos = quickPos;
+                }
+            }
+
             // 자동 획득 시에는 좌상단부터 훑어서 들어갈 수 있는 첫 빈 공간에 넣습니다.
-            Vector2Int? pos = _selectedGrid.FindSpaceForItem(item);
+            if (pos == null)
+                pos = _selectedGrid.FindSpaceForItem(item);
+
             if (pos == null)
             {
                 Destroy(item.gameObject);
                 return false;
             }
 
-            _selectedGrid.PlaceItemInternal(item, pos.Value.x, pos.Value.y);
+            targetGrid.PlaceItemInternal(item, pos.Value.x, pos.Value.y);
             _items.Add(item);
             OnItemAdded?.Invoke(item);
             RaiseInventoryChanged();
@@ -472,6 +491,45 @@ namespace PrototypeRT
                 || itemData.ItemType == ItemType.Scroll
                 || itemData is TorchData
                 || itemData is FragmentsOfLife;
+        }
+
+        /// <summary>
+        /// 획득 시 퀵슬롯에 먼저 들어갈 아이템인지 판단합니다.
+        /// 퀵슬롯에서 실제로 사용할 수 있는 1x1 아이템(투척, 포션, 횃불, 생명파편, 음식)만 대상입니다.
+        /// </summary>
+        private static bool ShouldAutoPlaceInQuickSlot(InventoryItem item)
+        {
+            if (item == null || item.ItemData == null)
+                return false;
+
+            ItemBase data = item.ItemData;
+            if (data.Width != 1 || data.Height != 1)
+                return false;
+
+            if (item.ItemInstance is ThrowableWeaponInstance)
+                return true;
+
+            return data is IThrowable
+                || data is PotionData
+                || data is TorchData
+                || data is FragmentsOfLife
+                || data is Food;
+        }
+
+        private ItemGrid ResolveQuickSlotGrid()
+        {
+            if (quickSlotGrid != null)
+                return quickSlotGrid;
+
+            // 퀵슬롯 패널이 비활성이어도 찾을 수 있게 비활성 오브젝트까지 탐색합니다.
+            foreach (ItemGrid grid in Resources.FindObjectsOfTypeAll<ItemGrid>())
+            {
+                if (grid == null || !grid.gameObject.scene.IsValid() || !grid.AcceptOnlyOneByOneItems) continue;
+                quickSlotGrid = grid;
+                break;
+            }
+
+            return quickSlotGrid;
         }
 
         private void ResolveUseControllers()

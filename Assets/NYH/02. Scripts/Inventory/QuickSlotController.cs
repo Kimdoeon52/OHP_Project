@@ -310,15 +310,26 @@ namespace PrototypeRT
             if (throwableWeapon.currentDurabilities.Count >= beforeCount)
                 return false;
 
-            if (throwableWeapon.currentDurabilities.Count == 0)
-                return ConsumeUsedQuickSlotItem(item);
+            // 투척 무기는 공격 행동이므로 근접 공격처럼 공격속도에 따라 다음 행동 딜레이가 줄어듭니다.
+            float throwDelay = GetThrowWeaponDelay();
 
-            ApplyUseDelay();
+            if (throwableWeapon.currentDurabilities.Count == 0)
+                return ConsumeUsedQuickSlotItem(item, throwDelay);
+
+            ApplyUseDelay(throwDelay);
             RaiseQuickSlotsChanged();
             return true;
         }
 
-        private bool ConsumeUsedQuickSlotItem(InventoryItem item)
+        private float GetThrowWeaponDelay()
+        {
+            if (_player == null || _player.Combat == null)
+                return useActionDelay;
+
+            return _player.Combat.GetAttackSpeedScaledDelay(useActionDelay);
+        }
+
+        private bool ConsumeUsedQuickSlotItem(InventoryItem item, float? delayOverride = null)
         {
             if (inventoryController == null)
                 ResolveInventoryController();
@@ -334,7 +345,7 @@ namespace PrototypeRT
                     return false;
 
                 inventoryController.RaiseInventoryChanged();
-                ApplyUseDelay();
+                ApplyUseDelay(delayOverride ?? useActionDelay);
                 RaiseQuickSlotsChanged();
                 return true;
             }
@@ -346,7 +357,7 @@ namespace PrototypeRT
             if (quickSlotGrid != null)
                 quickSlotGrid.RemoveItem(item);
 
-            ApplyUseDelay();
+            ApplyUseDelay(delayOverride ?? useActionDelay);
             RaiseQuickSlotsChanged();
             return true;
         }
@@ -443,15 +454,20 @@ namespace PrototypeRT
         /// </summary>
         private void ApplyUseDelay()
         {
+            ApplyUseDelay(useActionDelay);
+        }
+
+        private void ApplyUseDelay(float delay)
+        {
             // 플레이어/딜레이 컴포넌트가 없거나 설정값이 0이면 딜레이 적용 대상이 아닙니다.
-            if (_player == null || _player.ActionDelay == null || useActionDelay <= 0f)
+            if (_player == null || _player.ActionDelay == null || delay <= 0f)
                 return;
 
             // Safe Room에서는 타이머가 멈춰 있으므로 퀵슬롯 사용도 행동 딜레이를 주지 않습니다.
             if (TimeSystem.Instance != null && !TimeSystem.Instance.IsRunning)
                 return;
 
-            _player.ActionDelay.StartDelay(useActionDelay);
+            _player.ActionDelay.StartDelay(delay);
         }
 
         /// <summary>

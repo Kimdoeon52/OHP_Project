@@ -456,6 +456,18 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
             { Language.Korean, "힘이 부족합니다." },
             { Language.English, "Not enough strength." }
         }},
+        { "msg_레벨업", new Dictionary<Language, string> {
+            { Language.Korean, "레벨업!" },
+            { Language.English, "Level Up!" }
+        }},
+        { "msg_특성포인트획득", new Dictionary<Language, string> {
+            { Language.Korean, "{0}단계 특성 포인트 획득" },
+            { Language.English, "Gained a Tier {0} trait point" }
+        }},
+        { "msg_남은특성포인트", new Dictionary<Language, string> {
+            { Language.Korean, "(지금 남은 {0}단계 포인트: {1})" },
+            { Language.English, "(Tier {0} points left: {1})" }
+        }},
         //------------------------------------------ 아이템 - 포션
         { "item_name_2001", new Dictionary<Language, string> {
             { Language.Korean, "회복 포션" },
