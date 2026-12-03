@@ -39,6 +39,16 @@ public class PlayerDeathSequenceController : MonoBehaviour
     [Tooltip("화면 암전 오버레이가 목표 알파까지 페이드되는 시간입니다. 0이면 즉시 암전됩니다.")]
     [SerializeField, Min(0f)] private float overlayFadeSeconds = 0.7f;
 
+    [Header("사망 이펙트")]
+    [Tooltip("켜면 체력 0일 때는 흔들다 터지는 연출, 시간 종료일 때는 굳어서 부서지는 연출을 재생합니다. 끄면 기존처럼 deathAnimationWaitSeconds만 기다립니다.")]
+    [SerializeField] private bool playDeathEffect = true;
+
+    [Tooltip("사망 이펙트가 끝난 뒤 GAME OVER 화면이 뜨기 전까지 여운으로 기다리는 시간입니다.")]
+    [SerializeField, Min(0f)] private float afterEffectWaitSeconds = 0.4f;
+
+    [Tooltip("흔들기/터짐/굳기/부서짐 세부 수치를 가진 컴포넌트입니다. 비워두면 같은 오브젝트에 자동으로 붙입니다.")]
+    [SerializeField] private PlayerDeathEffects deathEffects;
+
     [Header("암전 오버레이")]
     [Tooltip("사망 연출 중 화면을 얼마나 어둡게 덮을지 정합니다. 0은 투명, 1은 완전 검정입니다.")]
     [SerializeField, Range(0f, 1f)] private float darkOverlayAlpha = 0.75f;
@@ -53,6 +63,7 @@ public class PlayerDeathSequenceController : MonoBehaviour
     [SerializeField] private string darkOverlaySortingLayerName;
 
     private bool _isPlaying;
+    private bool _diedByTimeUp;
     private int _originalPlayerSortingOrder;
     private string _originalPlayerSortingLayerName;
     private SpriteRenderer _darkOverlayRenderer;
@@ -101,6 +112,7 @@ public class PlayerDeathSequenceController : MonoBehaviour
         if (_isPlaying)
             return;
 
+        _diedByTimeUp = true;
         MarkPlayerDeadByTimeUp();
         _sequenceRoutine = StartCoroutine(PlaySequence());
     }
@@ -120,10 +132,34 @@ public class PlayerDeathSequenceController : MonoBehaviour
         if (gameOverView != null)
             gameOverView.ShowOverlay(0f);
 
-        yield return FadeDarkOverlay(darkOverlayAlpha, overlayFadeSeconds);
+        if (playDeathEffect && playerSpriteRenderer != null)
+        {
+            if (deathEffects == null)
+                deathEffects = GetComponent<PlayerDeathEffects>();
+            if (deathEffects == null)
+                deathEffects = gameObject.AddComponent<PlayerDeathEffects>();
 
-        if (deathAnimationWaitSeconds > 0f)
-            yield return new WaitForSecondsRealtime(deathAnimationWaitSeconds);
+            // 화면이 어두워지는 동안 흔들기/굳기가 함께 시작되도록 이펙트를 암전과 동시에 돌린다.
+            bool effectDone = false;
+            IEnumerator effect = _diedByTimeUp
+                ? deathEffects.PlayCrumble(playerSpriteRenderer)
+                : deathEffects.PlayBurst(playerSpriteRenderer);
+            StartCoroutine(RunAndFlag(effect, () => effectDone = true));
+
+            yield return FadeDarkOverlay(darkOverlayAlpha, overlayFadeSeconds);
+            while (!effectDone)
+                yield return null;
+
+            if (afterEffectWaitSeconds > 0f)
+                yield return new WaitForSecondsRealtime(afterEffectWaitSeconds);
+        }
+        else
+        {
+            yield return FadeDarkOverlay(darkOverlayAlpha, overlayFadeSeconds);
+
+            if (deathAnimationWaitSeconds > 0f)
+                yield return new WaitForSecondsRealtime(deathAnimationWaitSeconds);
+        }
 
         if (gameOverView != null)
         {
@@ -136,6 +172,12 @@ public class PlayerDeathSequenceController : MonoBehaviour
         }
 
         _sequenceRoutine = null;
+    }
+
+    private static IEnumerator RunAndFlag(IEnumerator routine, System.Action onDone)
+    {
+        yield return routine;
+        onDone?.Invoke();
     }
 
     private void MarkPlayerDeadByTimeUp()
