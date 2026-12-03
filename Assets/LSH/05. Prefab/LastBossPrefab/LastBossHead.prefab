@@ -106,12 +106,18 @@ MonoBehaviour:
   currentHp: 0
   stepDelayMs: 0
   bossLevel: 0
+  statData: {fileID: 0}
   actionCases: []
-  patternDelay: 0
+  patternDelaySeconds: 0
   phase2DelayMultiplier: 0.3
-  bossFightTimeLimit: 120
   warningTilemap: {fileID: 0}
   warningTile: {fileID: 11400000, guid: 149945ecfe1ad424fb7862e16697d6ba, type: 2}
+  warningSprite: {fileID: 0}
+  deathParticlePrefab: {fileID: 0}
+  evasion: 15
+  accuracy: 20
+  defenseMin: 0
+  defenseMax: 0
   hpBar: {fileID: 3110026195222826241}
   attackFloorTilemap: {fileID: 0}
   wanderMoveDuration: 0.25
@@ -122,10 +128,19 @@ MonoBehaviour:
   laserVisualThickness: 3.5
   laserDamage: 20
   laserTelegraphMs: 1500
-  laserActiveMs: 800
   meteorDamage: 30
-  meteorTelegraphMs: 1500
   meteorPrefab: {fileID: 7285790912591436799, guid: 7029ddd6a56fbea4b8727ffc52311d4c, type: 3}
+  meteorsPerWave: 2
+  meteorWaveIntervalMs: 1000
+  meteorStaggerMs: 150
+  lavaPoolRadius: 0
+  lavaPoolDuration: 7
+  lavaPoolTickInterval: 0.5
+  lavaPoolSlowSeconds: 2
+  lavaPoolBurnSeconds: 2
+  lavaPoolBurnPower: 3
+  maxActiveLavaPools: 12
+  bossSize: {x: 5, y: 1}
 --- !u!114 &3110026195222826241
 MonoBehaviour:
   m_ObjectHideFlags: 0
