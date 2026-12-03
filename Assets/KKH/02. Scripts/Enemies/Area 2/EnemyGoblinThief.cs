@@ -21,8 +21,7 @@ public class EnemyGoblinThief : EnemyBase
         if (!IsDead)
         {
             UpdateSpriteDirection(targetCell);
-            if (_animator != null)
-                _animator.SetTrigger("Attack");
+            TriggerAttackAnimation();
 
             if (Player.GridPosition == targetCell)
             {

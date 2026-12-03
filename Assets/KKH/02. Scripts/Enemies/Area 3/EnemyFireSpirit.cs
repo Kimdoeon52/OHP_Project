@@ -20,8 +20,7 @@ public class EnemyFireSpirit : EnemyBase
 
             if (!IsDead)
             {
-                if (_animator != null)
-                    _animator.SetTrigger("Attack");
+                TriggerAttackAnimation();
 
                 yield return WaitGameSeconds(0.2f);
 

@@ -38,8 +38,7 @@ public class EnemyMageSkeleton : EnemyBase
 
             if (!IsDead)
             {
-                if (_animator != null)
-                    _animator.SetTrigger("Attack");
+                TriggerAttackAnimation();
 
                 if (_pendingAttackLine.Contains(Player.GridPosition))
                 {

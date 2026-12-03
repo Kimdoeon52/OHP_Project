@@ -52,8 +52,7 @@ public class EnemyImp : EnemyBase
 
         if (!IsDead)
         {
-            if (_animator != null)
-                _animator.SetTrigger("Attack");
+            TriggerAttackAnimation();
 
             if (_targetArea.Contains(Player.GridPosition))
             {

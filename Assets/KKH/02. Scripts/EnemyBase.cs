@@ -201,7 +201,8 @@ public abstract class EnemyBase : EntityBase, IDamageable
             GameEvents.OnPlayVFX?.Invoke(transform.position, VFXType.MonsterHit);
         }
 
-        if (_animator != null && CurrentHp > 0)
+        // 공격 연출 중에는 피격 모션이 공격 모션을 덮지 않게 한다 (공격 우선)
+        if (_animator != null && CurrentHp > 0 && !_isAttacking)
             _animator.SetTrigger("Hit");
 
         if (CurrentHp <= 0)
@@ -494,6 +495,16 @@ public abstract class EnemyBase : EntityBase, IDamageable
         return false;
     }
 
+    protected void TriggerAttackAnimation()
+    {
+        if (_animator == null)
+            return;
+
+        // 직전 피격 트리거가 남아 공격 모션을 덮는 것을 방지
+        _animator.ResetTrigger("Hit");
+        _animator.SetTrigger("Attack");
+    }
+
     protected virtual IEnumerator ExecutePendingAttack(Vector2Int targetCell, float delaySeconds)
     {
         _isAttacking = true;
@@ -504,9 +515,7 @@ public abstract class EnemyBase : EntityBase, IDamageable
         if (!IsDead)
         {
             UpdateSpriteDirection(targetCell);
-
-            if (_animator != null)
-                _animator.SetTrigger("Attack");
+            TriggerAttackAnimation();
 
             yield return WaitGameSeconds(0.25f);
 

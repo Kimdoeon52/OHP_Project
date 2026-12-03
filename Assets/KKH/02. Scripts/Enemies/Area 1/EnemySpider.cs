@@ -18,8 +18,7 @@ public class EnemySpider : EnemyBase
         if (!IsDead)
         {
             UpdateSpriteDirection(targetCell);
-            if (_animator != null)
-                _animator.SetTrigger("Attack");
+            TriggerAttackAnimation();
 
             yield return WaitGameSeconds(0.25f);
 
