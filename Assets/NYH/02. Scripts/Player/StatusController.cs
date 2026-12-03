@@ -110,12 +110,14 @@ public class StatusController : MonoBehaviour
             current.Power = Mathf.Max(current.Power, power);
             current.TickInterval = Mathf.Max(0.05f, tickInterval);
             current.TickTimer = Mathf.Min(current.TickTimer, current.TickInterval);
+            // 절반 피해 요청끼리만 절반 유지, 하나라도 풀피해면 풀피해
+            current.HalfDamage = current.HalfDamage && request.HalfDamage;
             _statuses[i] = current;
             RaiseStatusChanged();
             return;
         }
 
-        _statuses.Add(new ActiveStatus(request.StatusType, duration, power, tickInterval));
+        _statuses.Add(new ActiveStatus(request.StatusType, duration, power, tickInterval, request.HalfDamage));
         RaiseStatusChanged();
         GameEvents.OnAudioEventRequested?.Invoke(AudioEventId.StatusApplied);
     }
@@ -284,7 +286,13 @@ public class StatusController : MonoBehaviour
                 status.TickTimer -= deltaTime;
                 if (status.TickTimer <= 0f)
                 {
-                    ApplyTickEffect(status);
+                    // 절반 피해: 내림/올림 번갈아 (1 → 0,1 / 3 → 1,2)
+                    int tickDamage = status.Power;
+                    if (status.HalfDamage)
+                        tickDamage = status.LowTickNext ? status.Power / 2 : status.Power - status.Power / 2;
+                    if (tickDamage > 0)
+                        ApplyTickEffect(status.Type, tickDamage);
+                    status.LowTickNext = status.HalfDamage && !status.LowTickNext;
                     status.TickTimer += status.TickInterval;
                 }
             }
@@ -304,18 +312,18 @@ public class StatusController : MonoBehaviour
             RaiseStatusChanged();
     }
 
-    private void ApplyTickEffect(ActiveStatus status)
+    private void ApplyTickEffect(StatusType type, int power)
     {
         if (_damageable == null || _damageable.IsDead) return;
 
-        switch (status.Type)
+        switch (type)
         {
             case StatusType.Poison:
             case StatusType.Burn:
             case StatusType.Bleed:
             case StatusType.Corrosion:
             case StatusType.Ooze:
-                int damage = Mathf.Max(1, status.Power);
+                int damage = Mathf.Max(1, power);
                 int beforeHp = _damageable.CurrentHp;
                 bool playerHealthHandledText = false;
                 if (_damageable is GridPlayerHealth playerHealth)
@@ -397,8 +405,10 @@ public class StatusController : MonoBehaviour
         public float TickTimer;
         public float TickInterval;
         public int Power;
+        public bool HalfDamage;
+        public bool LowTickNext;
 
-        public ActiveStatus(StatusType type, float remainingTime, int power, float tickInterval)
+        public ActiveStatus(StatusType type, float remainingTime, int power, float tickInterval, bool halfDamage)
         {
             Type = type;
             RemainingTime = remainingTime;
@@ -406,6 +416,8 @@ public class StatusController : MonoBehaviour
             TickInterval = Mathf.Max(0.05f, tickInterval);
             TickTimer = TickInterval;
             Power = power;
+            HalfDamage = halfDamage;
+            LowTickNext = halfDamage;
         }
     }
 }

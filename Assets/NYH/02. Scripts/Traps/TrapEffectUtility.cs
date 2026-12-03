@@ -35,9 +35,9 @@ public static class TrapEffectUtility
         return GridSystem.Instance != null ? GridSystem.Instance.GetEntityAt(cell) : null;
     }
 
-    public static void RequestStatus(IGridEntity entity, Vector2Int targetPosition, StatusType statusType, int durationTurns, int power)
+    public static void RequestStatus(IGridEntity entity, Vector2Int targetPosition, StatusType statusType, int durationTurns, int power, bool halfDamage = false)
     {
-        var request = new StatusRequest(entity, targetPosition, statusType, durationTurns, power);
+        var request = new StatusRequest(entity, targetPosition, statusType, durationTurns, power, halfDamage);
         GameEvents.OnStatusRequested?.Invoke(request);
 
         if (entity is Component component)

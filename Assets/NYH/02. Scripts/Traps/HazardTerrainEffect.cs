@@ -2,14 +2,13 @@ using UnityEngine;
 
 public static class HazardTerrainEffect
 {
-    private const float HazardMoveCostMultiplier = 2f;
     private const int HazardSlowDurationTurns = 2;
     private const int HazardDamageDurationTurns = 2;
     private const int HazardDamagePower = 1;
 
     private static readonly StatusType HazardDamageStatusType = StatusType.Poison;
 
-    // 맵 hazard 칸 + 하데스 용암 장판 칸 모두 hazard로 취급 (이동 비용 2배, 둔화, 밟는 소리 공통)
+    // 맵 hazard 칸 + 하데스 용암 장판 칸 모두 hazard로 취급 (둔화, 밟는 소리 공통)
     public static bool IsHazardCell(Vector2Int cell)
     {
         return IsMapHazardCell(cell) || Lava.IsLavaCell(cell);
@@ -22,17 +21,7 @@ public static class HazardTerrainEffect
             && MapGenerator.Instance.HazardCells.Contains(cell);
     }
 
-    public static float ModifyMoveCost(IGridEntity entity, Vector2Int targetCell, float baseCost)
-    {
-        if (!ShouldApplyHazard(entity, targetCell))
-            return baseCost;
-
-        if (GetArmorMagic(entity)?.IgnoresHazardSlow == true)
-            return baseCost;
-
-        return Mathf.Max(0.01f, baseCost * HazardMoveCostMultiplier);
-    }
-
+    // 진입 시 + 서 있는 동안 HazardStandTicker가 주기적으로 호출
     public static void ApplyOnEnter(IGridEntity entity, Vector2Int cell)
     {
         if (!ShouldApplyHazard(entity, cell))
@@ -51,8 +40,8 @@ public static class HazardTerrainEffect
         if (!emptyStep)
             TrapEffectUtility.RequestStatus(entity, cell, StatusType.Slow, HazardSlowDurationTurns, 1);
 
-        int power = emptyStep ? Mathf.Max(1, HazardDamagePower / 2) : HazardDamagePower;
-        TrapEffectUtility.RequestStatus(entity, cell, HazardDamageStatusType, HazardDamageDurationTurns, power);
+        // 공허 발걸음: 틱 데미지 절반
+        TrapEffectUtility.RequestStatus(entity, cell, HazardDamageStatusType, HazardDamageDurationTurns, HazardDamagePower, emptyStep);
     }
 
     private static bool ShouldApplyHazard(IGridEntity entity, Vector2Int cell)

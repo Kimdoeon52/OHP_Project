@@ -156,6 +156,7 @@ public class GridPlayerMovement : MonoBehaviour
 
         _equipmentController = GetComponent<NYHEquipmentController>();
         _hungerController = GetComponent<GridPlayerHungerController>();
+        gameObject.GetOrAddComponent<HazardStandTicker>();
     }
 
     /// <summary>
@@ -239,7 +240,6 @@ public class GridPlayerMovement : MonoBehaviour
         StatusController statusController = _player.GetComponent<StatusController>();
         if (statusController != null)
             totalCost = statusController.ModifyMoveTimeCost(totalCost);
-        totalCost = HazardTerrainEffect.ModifyMoveCost(_player, target, totalCost);
 
         Vector3 startWorld = transform.position;
         _player.SetGridPosition(target);

@@ -41,14 +41,17 @@ public readonly struct StatusRequest
     public readonly StatusType StatusType;
     public readonly int DurationTurns;
     public readonly int Power;
+    // 틱 데미지 절반 (내림/올림 번갈아)
+    public readonly bool HalfDamage;
 
-    public StatusRequest(IGridEntity target, Vector2Int targetPosition, StatusType statusType, int durationTurns, int power)
+    public StatusRequest(IGridEntity target, Vector2Int targetPosition, StatusType statusType, int durationTurns, int power, bool halfDamage = false)
     {
         Target = target;
         TargetPosition = targetPosition;
         StatusType = statusType;
         DurationTurns = durationTurns;
         Power = power;
+        HalfDamage = halfDamage;
     }
 }
 

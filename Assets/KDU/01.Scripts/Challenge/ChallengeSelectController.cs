@@ -32,8 +32,8 @@ public class ChallengeSelectController : MonoBehaviour
     [Tooltip("설정 창 루트 — 열기/닫기 토글")]
     [SerializeField] private GameObject panel;
 
-    // 시드 최대 자릿수 — int 범위 안
-    private const int SeedMaxDigits = 9;
+    // 시드 최대 글자 수 — 부호 포함 int 전체 범위 ("-2147483648")
+    private const int SeedMaxDigits = 11;
 
     // 현재 켜진 챌린지.
     private readonly HashSet<ChallengeType> active = new HashSet<ChallengeType>();
@@ -111,7 +111,7 @@ public class ChallengeSelectController : MonoBehaviour
 
         if (seedInput != null)
         {
-            bool show = ChallengeSelection.HasSeed && !ChallengeSelection.IsDaily && ChallengeSelection.Seed >= 0;
+            bool show = ChallengeSelection.HasSeed && !ChallengeSelection.IsDaily;
             seedInput.text = show ? ChallengeSelection.Seed.ToString() : "";
         }
     }
@@ -128,10 +128,16 @@ public class ChallengeSelectController : MonoBehaviour
         }
     }
 
-    // 시드 입력은 숫자만 허용
+    // 시드 입력은 숫자 + 맨 앞 '-'만 허용
     private char ValidateSeedChar(string text, int charIndex, char addedChar)
     {
-        return addedChar >= '0' && addedChar <= '9' ? addedChar : '\0';
+        if (addedChar >= '0' && addedChar <= '9')
+            return addedChar;
+
+        if (addedChar == '-' && charIndex == 0 && !text.Contains("-"))
+            return addedChar;
+
+        return '\0';
     }
 
     // 시드 입력 파싱 — 숫자가 아니거나 비면 시드 없음.

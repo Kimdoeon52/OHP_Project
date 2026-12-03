@@ -6,7 +6,7 @@ using DG.Tweening;
 /// <summary>
 /// 하데스 운석(용암)이 떨어진 자리에 일정 시간 남는 용암 장판.
 /// 장판 칸은 HazardTerrainEffect에서 hazard 칸으로 취급된다 → 밟으면 hazard와 똑같이
-/// 이동 비용 2배 + 둔화(Slow)가 걸리고, 독 대신 화상(Burn) 지속 데미지가 들어간다.
+/// 둔화(Slow)가 걸리고, 독 대신 화상(Burn) 지속 데미지가 들어간다.
 /// 장판 위에 가만히 서 있어도 tickInterval마다 같은 효과를 다시 걸어 유지시킨다.
 /// LastBossHead가 낙하 직후 Init()을 호출해 가동한다. (Lava.prefab에 없으면 런타임에 AddComponent)
 /// </summary>
@@ -24,7 +24,6 @@ public class Lava : MonoBehaviour
 
     /// <summary>
     /// 용암 칸에 들어왔거나 서 있을 때 거는 효과. HazardTerrainEffect.ApplyOnEnter에서 호출된다.
-    /// (이동 비용 2배는 HazardTerrainEffect.ModifyMoveCost가 hazard 칸과 동일하게 처리)
     /// </summary>
     public static void ApplyLavaStatus(IGridEntity entity, Vector2Int cell, bool halveDamage, bool ignoreSlow)
     {
@@ -32,10 +31,7 @@ public class Lava : MonoBehaviour
             TrapEffectUtility.RequestStatus(entity, cell, StatusType.Slow, s_slowSeconds, 1);
 
         if (s_burnSeconds > 0)
-        {
-            int power = halveDamage ? Mathf.Max(1, s_burnPower / 2) : s_burnPower;
-            TrapEffectUtility.RequestStatus(entity, cell, StatusType.Burn, s_burnSeconds, power);
-        }
+            TrapEffectUtility.RequestStatus(entity, cell, StatusType.Burn, s_burnSeconds, s_burnPower, halveDamage);
     }
 
     private List<Vector2Int> affectedCells = new List<Vector2Int>();
