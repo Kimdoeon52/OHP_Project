@@ -73,7 +73,7 @@ public class DebugPlayer : MonoBehaviour
 
     [Header("단축키")]
     [Tooltip("켜면 Update에서 아래 단축키 입력을 받아 디버그 기능을 실행합니다.")]
-    [SerializeField] private bool enableHotkeys = true;
+    [SerializeField] private bool enableHotkeys = false;
     [Tooltip("플레이어에게 damageAmount만큼 피해를 주는 키입니다.")]
     [SerializeField] private KeyCode damageKey = KeyCode.Alpha1;
     [Tooltip("플레이어를 healAmount만큼 회복시키는 키입니다.")]

@@ -15,7 +15,15 @@ public class GridExit : MonoBehaviour
     [Tooltip("최종층 출구 전용 Area 값")]
     [SerializeField] private int finalAreaValue = 4;
 
+    [Header("포탈 문")]
+    [Tooltip("포탈 문(돌 아치)만 그린 자식 스프라이트. 문이 포함되지 않은 애니메이션(Volcano 등)에서만 켭니다.")]
+    [SerializeField] private SpriteRenderer gateRenderer;
+
+    [Tooltip("gateRenderer를 켤 Area 값 목록. 애니메이션에 문이 없는 구역만 넣습니다. (3 = Volcano)")]
+    [SerializeField] private int[] gateAreas = { 3 };
+
     private SpriteRenderer _renderer;
+    private bool _showGate;
     private GridPlayer _player;
     private bool _triggered;
     private bool _revealed;   // 지도 스크롤로 강제 공개 — 탐험 여부와 무관하게 계속 표시.
@@ -42,6 +50,8 @@ public class GridExit : MonoBehaviour
         _player = FindFirstObjectByType<GridPlayer>();
 
         ApplyAreaAnimation();
+        if (gateRenderer != null)
+            gateRenderer.enabled = _showGate && _renderer != null && _renderer.enabled;
         UpdateVisibility();
     }
 
@@ -61,6 +71,7 @@ public class GridExit : MonoBehaviour
             : MapGenerator.AreaFromDepth(MapGenerator.Instance.CurrentDepth + 1);
 
         animator.SetInteger(areaParamName, area);
+        _showGate = gateRenderer != null && gateAreas != null && System.Array.IndexOf(gateAreas, area) >= 0;
     }
 
     private void Update()
@@ -96,5 +107,9 @@ public class GridExit : MonoBehaviour
 
         // 한 번이라도 봤거나(탐험) 지도 스크롤로 공개됐으면 계속 보임.
         _renderer.enabled = _revealed || VisionSystem.Instance.IsExplored(GridPosition);
+
+        // 포탈 문도 본체와 같은 시야 규칙을 따른다. 문이 없는 애니메이션 구역에서만 켠다.
+        if (gateRenderer != null)
+            gateRenderer.enabled = _renderer.enabled && _showGate;
     }
 }

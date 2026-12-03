@@ -19,13 +19,13 @@ public class PlayerDeathEffects : MonoBehaviour
     [SerializeField, Min(0.1f)] private float windupSeconds = 0.9f;
 
     [Tooltip("흔들기 시작/끝 속도(초당 왕복 횟수). 점점 빨라집니다.")]
-    [SerializeField] private Vector2 shakeFrequency = new Vector2(3f, 14f);
+    [SerializeField] private Vector2 shakeFrequency = new Vector2(3f, 10f);
 
     [Tooltip("흔들기 시작/끝 폭(스프라이트 크기 대비 비율)")]
-    [SerializeField] private Vector2 shakeAmplitude = new Vector2(0.03f, 0.12f);
+    [SerializeField] private Vector2 shakeAmplitude = new Vector2(0.03f, 0.08f);
 
     [Tooltip("터지기 직전 최대 크기 배율")]
-    [SerializeField, Min(1f)] private float maxSwellScale = 1.3f;
+    [SerializeField, Min(1f)] private float maxSwellScale = 1.2f;
 
     [Tooltip("터지기 직전 하얗게 멈추는 시간(초)")]
     [SerializeField, Min(0f)] private float hitStopSeconds = 0.12f;
@@ -126,8 +126,8 @@ public class PlayerDeathEffects : MonoBehaviour
             proxyTransform.position = basePosition + new Vector3(wobble * amplitude, 0f, 0f);
             // 흔들리는 방향으로 살짝 찌그러져 탄력감을 준다.
             proxyTransform.localScale = new Vector3(
-                baseScale.x * swell * (1f + 0.06f * Mathf.Abs(wobble)),
-                baseScale.y * swell * (1f - 0.04f * Mathf.Abs(wobble)),
+                baseScale.x * swell * (1f + 0.04f * Mathf.Abs(wobble)),
+                baseScale.y * swell * (1f - 0.02f * Mathf.Abs(wobble)),
                 baseScale.z);
 
             // 흔들림 끝(좌/우 최대)마다 번쩍인다. 뒤로 갈수록 진해진다.
@@ -185,7 +185,7 @@ public class PlayerDeathEffects : MonoBehaviour
 
         proxyTransform.position = basePosition;
         if (CameraFollow.Instance != null)
-            CameraFollow.Instance.Shake(0.15f, 0.05f);
+            CameraFollow.Instance.Shake(0.1f, 0.05f);
 
         // 2) 같은 모양의 돌 조각으로 바꾼 뒤, 아래 줄부터 차례로 재가 되어 날아간다.
         // 렌더러를 끄면 bounds가 비므로 먼저 위치를 계산한다.

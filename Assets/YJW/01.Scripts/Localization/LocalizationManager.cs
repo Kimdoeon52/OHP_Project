@@ -576,7 +576,7 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
             { Language.English, "Reinforce Scroll" }
         }},
         { "item_desc_1002", new Dictionary<Language, string> {
-            { Language.Korean, "고대의 문자가 무기에 깃든다. 날은 더 예리해지고, 갑옷은 더 단단해진다." },
+            { Language.Korean, "고대의 문자가 장비들에 깃든다. \n날은 더 예리해지고, 갑옷은 더 단단해지며 \n반지에 깃든 마법을 강화해 준다." },
             { Language.English, "Ancient script settles into the gear. The blade grows sharper, the armor grows tougher." }
         }},
         { "item_name_1003", new Dictionary<Language, string> {

@@ -3,7 +3,7 @@ using PrototypeRT;
 using UnityEngine;
 
 /// <summary>
-/// 게임 중 F1(또는 ` 키) / 화면 우상단 [DEBUG] 버튼으로 여는 통합 디버그 창입니다.
+/// 게임 중 ` 키 / 화면 우상단 [DEBUG] 버튼으로 여는 통합 디버그 창입니다.
 /// 기존 DebugPlayer의 단축키 기능을 클릭형 창 하나로 모았습니다.
 ///
 /// 탭 구성
@@ -24,8 +24,8 @@ public class DebugConsoleWindow : MonoBehaviour
     private const float BaseHeight = 680f;
 
     [Header("열기/닫기")]
-    [Tooltip("디버그 창을 여닫는 키입니다.")]
-    [SerializeField] private KeyCode toggleKey = KeyCode.F1;
+    [Tooltip("디버그 창을 여닫는 키입니다. F키 디버그는 꺼두었으므로 기본값은 None이고, ` 키나 [DEBUG] 버튼으로 엽니다.")]
+    [SerializeField] private KeyCode toggleKey = KeyCode.None;
     [Tooltip("디버그 창을 여닫는 보조 키입니다.")]
     [SerializeField] private KeyCode altToggleKey = KeyCode.BackQuote;
     [Tooltip("화면 우상단에 작은 [DEBUG] 버튼을 표시해 클릭으로도 열 수 있게 합니다.")]
@@ -49,7 +49,7 @@ public class DebugConsoleWindow : MonoBehaviour
     private Rect _windowRect = new Rect(40f, 40f, BaseWidth, BaseHeight);
     private Vector2 _scroll;
     private Vector2 _itemScroll;
-    private string _lastMessage = "F1 / ` 키로 창을 여닫을 수 있습니다.";
+    private string _lastMessage = "` 키로 창을 여닫을 수 있습니다.";
     private bool _blockingInput;
     private bool _clickKillMode;
 
