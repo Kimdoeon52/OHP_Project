@@ -174,6 +174,9 @@ public class LastBossHand : BossBase, IMultiCellGridEntity, IDamageable
     {
         base.OnEnable();
 
+        // 손이 있는 줄과 같거나 위(뒤)에 플레이어가 있으면 손이 가리고, 아래(앞)에 있으면 플레이어가 앞에 보이게 한다.
+        PlayerDepthSorter.Ensure(this, () => _isInitialized ? GridPosition.y : (int?)null);
+
         Debug.Log($"<color=green>[하데스 손 ({side})]</color> OnEnable 호출됨. _isInitialized: {_isInitialized}");
 
         RegisterBossGridTarget();

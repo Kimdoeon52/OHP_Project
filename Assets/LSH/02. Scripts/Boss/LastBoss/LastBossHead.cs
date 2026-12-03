@@ -147,6 +147,8 @@ public class LastBossHead : BossBase, IGridEntity, IMultiCellGridEntity, IDamage
     protected override void OnEnable()
     {
         base.OnEnable();
+        // 머리는 몸통 아래 피격 줄(GridPosition.y - 1)이 바닥. 플레이어는 그보다 위로 못 가므로 사실상 항상 플레이어가 앞에 보인다.
+        PlayerDepthSorter.Ensure(this, () => _isInitialized ? GridPosition.y - 1 : (int?)null);
         if (_isInitialized)
         {
             RegisterBossGridTarget();

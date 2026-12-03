@@ -144,6 +144,8 @@ public class BossB : BossBase, IGridEntity, IMultiCellGridEntity, IDamageable
     protected override void OnEnable()
     {
         currentHp = maxHp; // 보스 체력 설정먼저 해야 체력 업데이트가 보임
+        // 플레이어가 보스 발밑 줄과 같거나 위(뒤)에 있으면 보스가 가리고, 아래(앞)에 있으면 플레이어가 앞에 보이게 한다.
+        PlayerDepthSorter.Ensure(this, () => gridPos.y);
         base.OnEnable();
 
         bossSprite = GetComponentInChildren<SpriteRenderer>(); //Phase 2 색 변경용 (자식 포함 검색)
