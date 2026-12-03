@@ -472,6 +472,22 @@ public class LocalizationManager : PersistentSingleton<LocalizationManager>
             { Language.Korean, "메인 화면으로 돌아가시겠습니까?" },
             { Language.English, "Return to the main menu?" }
         }},
+        { "dlg_마법부여_안내", new Dictionary<Language, string> {
+            { Language.Korean, "마법을 부여할 장비를 고르세요" },
+            { Language.English, "Choose the gear to enchant" }
+        }},
+        { "dlg_무기", new Dictionary<Language, string> {
+            { Language.Korean, "무기" },
+            { Language.English, "Weapon" }
+        }},
+        { "dlg_방어구", new Dictionary<Language, string> {
+            { Language.Korean, "방어구" },
+            { Language.English, "Armor" }
+        }},
+        { "dlg_장착없음", new Dictionary<Language, string> {
+            { Language.Korean, "장착 없음" },
+            { Language.English, "Not equipped" }
+        }},
         { "msg_레벨업", new Dictionary<Language, string> {
             { Language.Korean, "레벨업!" },
             { Language.English, "Level Up!" }

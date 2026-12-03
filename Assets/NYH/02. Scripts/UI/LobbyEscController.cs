@@ -27,6 +27,14 @@ namespace PrototypeRT
             RuntimeTopPanels.Remove(panel);
         }
 
+        // 로비의 팝업/설정 창들은 버튼 OnClick(SetActive)으로 바로 켜지는 경우가 많아,
+        // 이 목록에 있는 창마다 부드럽게 나타나는 연출을 붙여 둔다.
+        private void Awake()
+        {
+            for (int i = 0; i < panelsTopPriorityFirst.Count; i++)
+                UIPopIn.Attach(panelsTopPriorityFirst[i]);
+        }
+
         private void Update()
         {
             if (!Input.GetKeyDown(closeKey))

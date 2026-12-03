@@ -40,6 +40,10 @@ public class NameInputPanel : MonoBehaviour
         // 별도 창으로 쓸 때만 닫아둠 — 설정 패널에 직접 붙였으면 상위 메뉴가 껐다 켬
         if (panelRoot != null && panelRoot != gameObject)
             panelRoot.SetActive(false);
+
+        // 별도 창일 때만 부드럽게 나타나는 연출을 붙인다(설정 패널 안에 들어간 경우는 상위 창이 연출).
+        if (panelRoot != null && panelRoot != gameObject)
+            PrototypeRT.UIPopIn.Attach(panelRoot);
     }
 
     // 켜질 때마다 현재 이름 표시 — 없으면 언어에 맞춰 자동 생성
@@ -62,6 +66,10 @@ public class NameInputPanel : MonoBehaviour
     {
         if (panelRoot != null && panelRoot != gameObject)
             panelRoot.SetActive(false);
+
+        // 별도 창일 때만 부드럽게 나타나는 연출을 붙인다(설정 패널 안에 들어간 경우는 상위 창이 연출).
+        if (panelRoot != null && panelRoot != gameObject)
+            PrototypeRT.UIPopIn.Attach(panelRoot);
     }
 
     // 저장 후 닫기. 빈 이름이면 무시

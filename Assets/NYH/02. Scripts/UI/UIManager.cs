@@ -133,6 +133,10 @@ namespace PrototypeRT
             _currentMainTab = defaultMainTab;
             _currentSystemTab = defaultSystemTab;
 
+            // 인벤토리/특성/시스템 창이 Tab·Esc로 열릴 때 팍 나타나지 않고 부드럽게 나타나게 한다.
+            // 큰 창이라 크기 변화는 작게(0.97) 둔다.
+            UIPopIn.Attach(windowRoot, true, 0.97f);
+
             RegisterButton(inventoryButton, OpenInventory);
             RegisterButton(tuckSungButton, OpenTuckSung);
             RegisterButton(systemButton, OpenSystem);

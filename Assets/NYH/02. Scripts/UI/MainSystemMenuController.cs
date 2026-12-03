@@ -96,6 +96,9 @@ namespace PrototypeRT
 
         private void Awake()
         {
+            // 메인 메뉴 시스템(설정) 창이 부드럽게 나타나게 한다. 오른쪽 하위 패널 전환은 즉시 바뀌는 게 자연스러워 두지 않는다.
+            UIPopIn.Attach(windowRoot, true, 0.97f);
+
             RegisterButtons();
 
             // 창이 닫혀 있어도 기본 패널 상태를 미리 맞춰두면,

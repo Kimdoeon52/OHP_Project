@@ -34,6 +34,9 @@ public class ScoreRecordPopup : MonoBehaviour
     {
         if (closeButton != null)
             closeButton.onClick.AddListener(Close);
+
+        // 열릴 때 팍 나타나지 않고 부드럽게 나타나게 한다(확인창과 같은 연출).
+        PrototypeRT.UIPopIn.Attach(gameObject);
     }
 
     // 켜질 때마다 최신 기록으로 다시 채움

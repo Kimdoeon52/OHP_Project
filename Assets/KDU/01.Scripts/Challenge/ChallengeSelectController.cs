@@ -40,6 +40,9 @@ public class ChallengeSelectController : MonoBehaviour
 
     private void Awake()
     {
+        // 열릴 때 팍 나타나지 않고 부드럽게 나타나게 한다(확인창과 같은 연출).
+        PrototypeRT.UIPopIn.Attach(panel);
+
         foreach (var b in buttons)
         {
             if (b.button == null)
